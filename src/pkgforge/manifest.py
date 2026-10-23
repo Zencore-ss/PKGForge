@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
+
+from jsonschema import Draft202012Validator, FormatChecker, SchemaError
 
 from .errors import ManifestError
 
@@ -26,6 +30,16 @@ def _fail(message: str, path: Path | None = None) -> ManifestError:
     return ManifestError(prefix + message)
 
 
+def _object_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate JSON object names rather than silently keeping the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
 def _validate_key_case(value: Any, location: str = "$") -> None:
     if isinstance(value, dict):
         for key, nested in value.items():
@@ -40,20 +54,49 @@ def _validate_key_case(value: Any, location: str = "$") -> None:
             _validate_key_case(nested, f"{location}[{index}]")
 
 
+@lru_cache(maxsize=1)
+def _schema_validator() -> Any:
+    """Load the packaged schema once; runtime validation does not fetch network resources."""
+    try:
+        schema_text = (
+            files("pkgforge.schemas")
+            .joinpath("pkgforge-v1.schema.json")
+            .read_text(encoding="utf-8")
+        )
+        schema = json.loads(schema_text)
+        Draft202012Validator.check_schema(schema)
+        return Draft202012Validator(schema, format_checker=FormatChecker())
+    except (OSError, json.JSONDecodeError, SchemaError) as exc:
+        raise ManifestError(f"bundled manifest schema could not be loaded: {exc}") from exc
+
+
+def _schema_location(error: Any) -> str:
+    location = "$"
+    for part in error.absolute_path:
+        location += f"[{part}]" if isinstance(part, int) else f".{part}"
+    return location
+
+
 def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, Any]:
-    """Validate structural and semantic rules and return the manifest mapping."""
+    """Validate the versioned JSON Schema and pkgForge semantic rules."""
     if not isinstance(data, dict):
         raise _fail("manifest root must be a JSON object", source)
 
     _validate_key_case(data)
-    missing = sorted(REQUIRED_TOP_LEVEL - data.keys())
-    if missing:
-        raise _fail("missing required top-level section(s): " + ", ".join(missing), source)
 
-    allowed = REQUIRED_TOP_LEVEL | {"VERSIONING", "METADATA"}
-    extra = sorted(data.keys() - allowed)
-    if extra:
-        raise _fail("unknown top-level section(s): " + ", ".join(extra), source)
+    schema_errors = sorted(
+        _schema_validator().iter_errors(data),
+        key=lambda error: (
+            tuple(str(part) for part in error.absolute_path),
+            error.message,
+        ),
+    )
+    if schema_errors:
+        error = schema_errors[0]
+        raise _fail(
+            f"schema violation at {_schema_location(error)}: {error.message}",
+            source,
+        )
 
     schema_version = data["SCHEMA_VERSION"]
     if type(schema_version) is not int:
@@ -65,31 +108,20 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
             source,
         )
 
-    for section in ("PROJECT", "BUILD", "DEPENDENCIES", "TARGETS", "PACKAGING"):
-        if not isinstance(data[section], dict):
-            raise _fail(f"{section} must be a JSON object", source)
-
     project = data["PROJECT"]
-    for field in ("NAME", "VERSION", "DESCRIPTION", "LICENSE"):
-        if not isinstance(project.get(field), str) or not project[field].strip():
-            raise _fail(f"PROJECT.{field} must be a non-empty string", source)
-
-    build = data["BUILD"]
-    for field in ("LANGUAGE", "SYSTEM"):
-        value = build.get(field)
-        if not isinstance(value, str) or not value.strip():
-            raise _fail(f"BUILD.{field} must be a non-empty string", source)
+    if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_-]*", project["NAME"]):
+        # Keep the display name available in metadata; backend-specific package
+        # name mapping performs the stricter target-specific checks.
+        if not project["NAME"].strip():
+            raise _fail("PROJECT.NAME must not be blank", source)
 
     dependencies = data["DEPENDENCIES"]
     for group in ("BUILD", "RUNTIME", "OPTIONAL"):
-        if group not in dependencies:
-            continue
-        values = dependencies[group]
-        if not isinstance(values, list) or not all(
-            isinstance(item, str) and item.strip() for item in values
+        if group in dependencies and not all(
+            isinstance(item, str) and item.strip() for item in dependencies[group]
         ):
             raise _fail(
-                f"DEPENDENCIES.{group} must be an array of non-empty strings",
+                f"DEPENDENCIES.{group} must contain only non-empty strings",
                 source,
             )
 
@@ -102,15 +134,10 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
         if "ENABLED" in target and type(target["ENABLED"]) is not bool:
             raise _fail(f"TARGETS.{name}.ENABLED must be a boolean", source)
 
-    packaging = data["PACKAGING"]
-    output_directory = packaging.get("OUTPUT_DIRECTORY")
-    if output_directory is not None and (
-        not isinstance(output_directory, str) or not output_directory.strip()
-    ):
-        raise _fail("PACKAGING.OUTPUT_DIRECTORY must be a non-empty string", source)
-    for field in ("GENERATE_ONLY", "VALIDATE_ARTIFACTS"):
-        if field in packaging and type(packaging[field]) is not bool:
-            raise _fail(f"PACKAGING.{field} must be a boolean", source)
+    if "VERSIONING" in data and not isinstance(data["VERSIONING"], dict):
+        raise _fail("VERSIONING must be a JSON object", source)
+    if "METADATA" in data and not isinstance(data["METADATA"], dict):
+        raise _fail("METADATA must be a JSON object", source)
 
     return data
 
@@ -124,11 +151,13 @@ def load_manifest(path: str | Path) -> dict[str, Any]:
         raise _fail(f"cannot read manifest: {exc}", manifest_path) from exc
 
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_object_no_duplicates)
     except json.JSONDecodeError as exc:
         raise _fail(
             f"invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}",
             manifest_path,
         ) from exc
+    except ValueError as exc:
+        raise _fail(str(exc), manifest_path) from exc
 
     return validate_manifest_data(data, manifest_path)

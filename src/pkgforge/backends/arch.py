@@ -62,7 +62,7 @@ class ArchBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.ARCH.{key} must be an array of non-empty strings"
                 )
-            if any("\\n" in value or "\\r" in value for value in values):
+            if any("\n" in value or "\r" in value for value in values):
                 raise GenerationError(f"TARGETS.ARCH.{key} may not contain newlines")
 
         architecture = target.get("ARCHITECTURE", "any")
@@ -93,4 +93,4 @@ class ArchBackend(Backend):
             "}",
             "",
         ]
-        return [write_text(output_dir, "PKGBUILD", "\\n".join(lines))]
+        return [write_text(output_dir, "PKGBUILD", "\n".join(lines))]

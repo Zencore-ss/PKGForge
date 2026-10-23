@@ -10,6 +10,17 @@
 6. **Build runner (future)** invokes ecosystem tools under explicit policies, controlled working directories, timeouts, captured output, and approval boundaries.
 7. **Artifact validation (future)** uses native validators and artifact inspection rather than treating successful generation as success.
 
+## Current backend capability
+
+| Backend | Current output | Artifact build |
+|---|---|---|
+| Debian | `debian/control` starter; dependency mappings must be explicit | Not implemented |
+| Arch | `PKGBUILD` starter; commands are user-supplied manifest strings and never executed by pkgForge | Not implemented |
+| AppImage | `AppDir/AppRun` plus scaffold instructions | Not implemented |
+| RPM | `packaging/pkgforge.spec` starter | Not implemented |
+
+All generated definitions contain TODOs or limitations where project-specific data is required. Review before use. Emission does not imply native format validation.
+
 ## Backend contract
 
 Each backend declares a stable lowercase identifier, description, supported platform labels, and expected generated paths. Its `generate(manifest, output_dir)` method returns the paths it wrote. It must not execute generated commands. Backend-specific data belongs under `TARGETS.<BACKEND>`.
@@ -26,4 +37,4 @@ Each backend declares a stable lowercase identifier, description, supported plat
 
 ## Planned extension points
 
-Schema validation and migrations; native tool capability detection; controlled build/test execution; Debian, Arch, RPM, Alpine, AppImage, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends; SemVer Forge adapter; checksums, provenance, signing, and reproducible-build verification.
+Schema validation and migrations; native tool capability detection; controlled build/test execution; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends; SemVer Forge adapter; checksums, provenance, signing, and reproducible-build verification.

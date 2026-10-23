@@ -110,11 +110,7 @@ def _parser() -> argparse.ArgumentParser:
         help="generate packaging definitions without executing them",
     )
     gen.add_argument("manifest", type=Path)
-    gen.add_argument(
-        "--backend",
-        required=True,
-        choices=sorted(backend["NAME"] for backend in list_backends()),
-    )
+    gen.add_argument("--backend", required=True)
     gen.add_argument("--output", required=True, type=Path)
 
     version = sub.add_parser(

@@ -8,7 +8,6 @@ version = "0.1.0"
 description = "Extensible cross-platform software packaging engine"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "TBD" }
 authors = [{ name = "GR00T-User-706" }]
 dependencies = []
 

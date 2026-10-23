@@ -39,7 +39,7 @@ EXAMPLE: dict[str, Any] = {
     "TARGETS": {
         "DEBIAN": {
             "ENABLED": True,
-            "DEPENDENCY_MAP": {},
+            "DEPENDENCY_MAP": [],
             "SECTION": "utils",
             "ARCHITECTURE": "all",
         },

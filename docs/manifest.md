@@ -27,7 +27,7 @@ Commands configured under `TEST_COMMANDS` and `BUILD_COMMANDS` may be executed b
 
 ## Dependency mapping
 
-Canonical dependency identifiers are not automatically equated with distribution package names. For Debian, runtime dependencies must be mapped explicitly through `TARGETS.DEBIAN.DEPENDENCY_MAP`. Arch dependencies are supplied explicitly in `TARGETS.ARCH.DEPENDS` and `MAKEDEPENDS`. This avoids false assumptions between Python distribution names, import names, and operating-system package names.
+Canonical dependency identifiers are not automatically equated with distribution package names. For Debian, runtime dependencies must be mapped through an array of objects under `TARGETS.DEBIAN.DEPENDENCY_MAP`, for example `[{"DEPENDENCY":"pyside6","PACKAGE":"python3-pyside6"}]`. Record keys follow the uppercase naming convention; the actual dependency identifier and native package name are values. Arch dependencies are supplied explicitly in `TARGETS.ARCH.DEPENDS` and `MAKEDEPENDS`. This avoids false assumptions between Python distribution names, import names, and operating-system package names.
 
 ## Safe generation behavior
 

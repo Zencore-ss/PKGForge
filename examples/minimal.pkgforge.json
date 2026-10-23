@@ -13,12 +13,42 @@
     "SYSTEM": "setuptools",
     "ENTRY_POINT": "example-app"
   },
-  "DEPENDENCIES": {"BUILD": [], "RUNTIME": [], "OPTIONAL": []},
-  "TARGETS": {
-    "DEBIAN": {"ENABLED": true, "DEPENDENCY_MAP": {}, "SECTION": "utils", "ARCHITECTURE": "all"},
-    "ARCH": {"ENABLED": true, "ARCHITECTURE": "any", "DEPENDS": [], "MAKEDEPENDS": [], "SOURCES": [], "BUILD_COMMANDS": ["# TODO: add reviewed build command"], "PACKAGE_COMMANDS": ["# TODO: install files into \\\"$pkgdir\\\""]},
-    "APPIMAGE": {"ENABLED": true}
+  "DEPENDENCIES": {
+    "BUILD": [],
+    "RUNTIME": [],
+    "OPTIONAL": []
   },
-  "PACKAGING": {"GENERATE_ONLY": true, "VALIDATE_ARTIFACTS": true, "OUTPUT_DIRECTORY": "dist"},
-  "VERSIONING": {"STRATEGY": "semantic_versioning", "REQUIRE_APPROVAL": true}
+  "TARGETS": {
+    "DEBIAN": {
+      "ENABLED": true,
+      "DEPENDENCY_MAP": {},
+      "SECTION": "utils",
+      "ARCHITECTURE": "all"
+    },
+    "ARCH": {
+      "ENABLED": true,
+      "ARCHITECTURE": "any",
+      "DEPENDS": [],
+      "MAKEDEPENDS": [],
+      "SOURCES": [],
+      "BUILD_COMMANDS": [
+        "# TODO: add reviewed build command"
+      ],
+      "PACKAGE_COMMANDS": [
+        "# TODO: install files into \"$pkgdir\""
+      ]
+    },
+    "APPIMAGE": {
+      "ENABLED": true
+    }
+  },
+  "PACKAGING": {
+    "GENERATE_ONLY": true,
+    "VALIDATE_ARTIFACTS": true,
+    "OUTPUT_DIRECTORY": "dist"
+  },
+  "VERSIONING": {
+    "STRATEGY": "semantic_versioning",
+    "REQUIRE_APPROVAL": true
+  }
 }

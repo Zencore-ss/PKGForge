@@ -3,9 +3,9 @@
 ## Layers
 
 1. **CLI** parses user intent and reports actionable errors.
-2. **Manifest layer** parses JSON and applies schema-version and semantic validation.
+2. **Manifest layer** parses JSON, applies the bundled Draft 2020-12 JSON Schema, rejects duplicate object keys, and applies semantic validation.
 3. **Canonical data model** is currently represented by validated Python mappings; a dedicated typed model may follow once field semantics stabilize.
-4. **Backend registry** discovers independent generators behind the `Backend` contract.
+4. **Backend registry** registers built-in generators and discovers trusted third-party Python entry points in `pkgforge.backends`.
 5. **Generators** render native recipe files without executing them.
 6. **Build runner (future)** invokes ecosystem tools under explicit policies, controlled working directories, timeouts, captured output, and approval boundaries.
 7. **Artifact validation (future)** uses native validators and artifact inspection rather than treating successful generation as success.
@@ -37,4 +37,4 @@ Each backend declares a stable lowercase identifier, description, supported plat
 
 ## Planned extension points
 
-Schema validation and migrations; native tool capability detection; controlled build/test execution; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends; SemVer Forge adapter; checksums, provenance, signing, and reproducible-build verification.
+Controlled build/test execution with explicit command allowlists, timeouts, environment policy, output capture, and approval boundaries; native tool capability detection; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends; artifact inspection, checksums, signatures, provenance, and reproducible-build verification. SemVer Forge is connected through a separate companion-process adapter described in `semver-forge-integration.md`.

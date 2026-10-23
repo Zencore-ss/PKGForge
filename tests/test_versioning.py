@@ -1,10 +1,10 @@
 import json
 import subprocess
-from pathlib import Path
+import tomllib
 
 import pytest
 
-from pkgforge.cli import EXAMPLE
+from pkgforge.cli import EXAMPLE, _parser
 from pkgforge.errors import PkgForgeError
 from pkgforge.versioning import (
     CONFIG_NAME,
@@ -20,6 +20,8 @@ def test_config_uses_canonical_json_version_source():
     assert 'file = "pkgforge.json"' in text
     assert 'key = "PROJECT.VERSION"' in text
     assert 'initial = "1.0.0"' in text
+    config = tomllib.loads(text)
+    assert config["version"]["source"]["key"] == "PROJECT.VERSION"
 
 
 def test_config_maps_commit_rules_and_release_safety():
@@ -72,3 +74,9 @@ def test_initialization_writes_config_and_refuses_overwrite(tmp_path):
     assert 'key = "PROJECT.VERSION"' in content
     with pytest.raises(PkgForgeError, match="refusing to overwrite"):
         initialize_semver_config(manifest_path)
+
+
+def test_version_cli_preserves_downstream_flags():
+    args = _parser().parse_args(["version", "release", "--dry-run"])
+    assert args.operation == "release"
+    assert args.operation_args == ["--dry-run"]

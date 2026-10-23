@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .engine import generate, list_backends
+from .engine import check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
 from .versioning import (
@@ -105,6 +105,11 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("backends", help="list available generation backends")
 
+    doctor = sub.add_parser(
+        "doctor", help="check native packaging tools without executing them"
+    )
+    doctor.add_argument("--backend", choices=("debian", "arch", "rpm", "appimage"))
+
     gen = sub.add_parser(
         "generate",
         help="generate packaging definitions without executing them",
@@ -162,6 +167,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "backends":
             print(json.dumps(list_backends(), indent=2))
             return 0
+
+        if args.command == "doctor":
+            report = check_toolchains(args.backend)
+            print(json.dumps(report, indent=2))
+            return 0 if report["AVAILABLE"] else 1
 
         if args.command == "generate":
             data = load_manifest(args.manifest)

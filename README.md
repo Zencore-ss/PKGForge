@@ -29,7 +29,7 @@ pkgforge backends
 pkgforge generate ./example-project/pkgforge.json --backend debian --output ./generated
 ```
 
-Generation writes only to the specified output directory. It does not build a package, install dependencies, modify source files, or run generated recipes.
+Generation writes only to the specified output directory. It does not build a package, install dependencies, modify source files, or run generated recipes. Run `pkgforge doctor` to inspect whether the native packaging tools are present; this check does not execute them.
 
 ## Canonical manifest
 
@@ -69,6 +69,7 @@ Read [the integration guide](docs/semver-forge-integration.md) before performing
 - `pkgforge validate MANIFEST`: validate metadata.
 - `pkgforge inspect MANIFEST`: print a summary.
 - `pkgforge backends`: list backend capabilities.
+- `pkgforge doctor [--backend NAME]`: check native packaging executables on `PATH` without running them.
 - `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition scaffolds without executing them.
 - `pkgforge version init [MANIFEST]`: create the SemVer Forge TOML adapter config without overwriting.
 - `pkgforge version COMMAND [ARGS...]`: forward an explicit version operation to SemVer Forge.

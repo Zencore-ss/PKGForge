@@ -55,9 +55,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise PkgForgeError(f"refusing to overwrite existing file: {args.path}")
             validate_manifest_data(EXAMPLE)
             args.path.parent.mkdir(parents=True, exist_ok=True)
-            with args.path.open("x", encoding="utf-8", newline="\\n") as stream:
+            with args.path.open("x", encoding="utf-8", newline="\n") as stream:
                 json.dump(EXAMPLE, stream, indent=2)
-                stream.write("\\n")
+                stream.write("\n")
             print(f"Created {args.path}")
             return 0
         if args.command == "validate":
@@ -68,7 +68,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             data = load_manifest(args.manifest)
             project = data["PROJECT"]
             enabled = [name.lower() for name, cfg in data["TARGETS"].items() if cfg.get("ENABLED", True) is True]
-            print(f"{project['NAME']} {project['VERSION']}\\n{project['DESCRIPTION']}")
+            print(f"{project['NAME']} {project['VERSION']}\n{project['DESCRIPTION']}")
             print(f"Build: {data['BUILD']['LANGUAGE']} / {data['BUILD']['SYSTEM']}")
             print(f"Enabled targets: {', '.join(enabled) or '(none)'}")
             return 0

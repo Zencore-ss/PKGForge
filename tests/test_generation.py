@@ -88,3 +88,50 @@ def test_debian_dependency_mapping_uses_uppercase_key_records(tmp_path):
     written = generate(data, "debian", tmp_path)
     control = written[0].read_text(encoding="utf-8")
     assert "python3-pyside6" in control
+
+
+
+def test_entry_point_backend_plugin_is_discovered(monkeypatch):
+    import pkgforge.backends as backend_registry
+    from pkgforge.backends.base import Backend
+
+    class SamplePlugin(Backend):
+        name = "sample-plugin"
+        description = "Test plugin backend"
+        supported_platforms = ("test",)
+        generated_files = ("sample.txt",)
+
+        def generate(self, manifest, output_dir):
+            return []
+
+    class FakeEntryPoint:
+        name = "sample-plugin"
+
+        def load(self):
+            return SamplePlugin
+
+    monkeypatch.setattr(
+        backend_registry,
+        "entry_points",
+        lambda **kwargs: [FakeEntryPoint()],
+    )
+    assert "sample-plugin" in backend_registry.get_backends()
+
+
+def test_backend_plugin_cannot_shadow_builtin(monkeypatch):
+    import pkgforge.backends as backend_registry
+    from pkgforge.errors import PkgForgeError
+
+    class FakeEntryPoint:
+        name = "arch"
+
+        def load(self):
+            raise AssertionError("conflicting entry point must be rejected before import")
+
+    monkeypatch.setattr(
+        backend_registry,
+        "entry_points",
+        lambda **kwargs: [FakeEntryPoint()],
+    )
+    with pytest.raises(PkgForgeError, match="conflicts with a built-in"):
+        backend_registry.get_backends()

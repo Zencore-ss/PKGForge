@@ -22,6 +22,9 @@ from .manifest import load_manifest
 CONFIG_NAME = ".semver-forge.toml"
 SEMVER_COMMANDS = {
     "doctor",
+    "init",
+    "install",
+    "uninstall",
     "current",
     "status",
     "history",

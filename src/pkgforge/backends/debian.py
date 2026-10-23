@@ -34,22 +34,42 @@ class DebianBackend(Backend):
 
         target = manifest["TARGETS"].get("DEBIAN", {})
         deps = manifest["DEPENDENCIES"].get("RUNTIME", [])
-        mappings = target.get("DEPENDENCY_MAP", {})
-        if not isinstance(mappings, dict):
-            raise GenerationError("TARGETS.DEBIAN.DEPENDENCY_MAP must be an object")
-        missing = [dep for dep in deps if dep not in mappings]
+        raw_mappings = target.get("DEPENDENCY_MAP", [])
+        if not isinstance(raw_mappings, list):
+            raise GenerationError(
+                "TARGETS.DEBIAN.DEPENDENCY_MAP must be an array of mapping objects"
+            )
+
+        mappings: dict[str, str] = {}
+        for index, mapping in enumerate(raw_mappings):
+            if not isinstance(mapping, dict):
+                raise GenerationError(
+                    f"TARGETS.DEBIAN.DEPENDENCY_MAP[{index}] must be an object"
+                )
+            dependency = mapping.get("DEPENDENCY")
+            package_name = mapping.get("PACKAGE")
+            if not isinstance(dependency, str) or not dependency.strip():
+                raise GenerationError(
+                    f"TARGETS.DEBIAN.DEPENDENCY_MAP[{index}].DEPENDENCY must be a non-empty string"
+                )
+            if dependency in mappings:
+                raise GenerationError(
+                    f"duplicate Debian dependency mapping for {dependency!r}"
+                )
+            if not isinstance(package_name, str) or not re.fullmatch(
+                r"[a-z0-9][a-z0-9+.-]*", package_name
+            ):
+                raise GenerationError(
+                    f"TARGETS.DEBIAN.DEPENDENCY_MAP[{index}].PACKAGE must be a valid Debian package name"
+                )
+            mappings[dependency] = package_name
+
+        missing = [dependency for dependency in deps if dependency not in mappings]
         if missing:
             raise GenerationError(
                 "explicit Debian package mappings required for: " + ", ".join(missing)
             )
-
-        mapped_deps = [mappings[dep] for dep in deps]
-        valid_dependencies = all(
-            isinstance(dep, str) and re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", dep)
-            for dep in mapped_deps
-        )
-        if not valid_dependencies:
-            raise GenerationError("Debian dependency mappings must use valid package-name syntax")
+        mapped_deps = [mappings[dependency] for dependency in deps]
 
         section = target.get("SECTION", "utils")
         if not isinstance(section, str) or not re.fullmatch(
@@ -70,11 +90,12 @@ class DebianBackend(Backend):
         if any(char in description for char in "\r\n"):
             raise GenerationError("PROJECT.DESCRIPTION must be a single-line string")
 
+        depends_field = "Depends: " + chr(36) + "{misc:Depends}, " + chr(36) + "{shlibs:Depends}"
         content = (
             f"Source: {package}\nSection: {section}\nPriority: optional\n"
             f"Maintainer: {_debian_text(maintainer)}\nBuild-Depends: debhelper-compat (= 13)\n"
             f"Standards-Version: 4.7.0\n\nPackage: {package}\nArchitecture: {architecture}\n"
-            f"Version: {_debian_text(version)}\nDepends: ${{misc:Depends}}, ${{shlibs:Depends}}"
+            f"Version: {_debian_text(version)}\n{depends_field}"
             + (", " + ", ".join(mapped_deps) if mapped_deps else "")
             + f"\nDescription: {_debian_text(description)}\n"
         )

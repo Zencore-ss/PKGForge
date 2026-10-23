@@ -32,10 +32,20 @@ def test_debian_generates_control_file(tmp_path):
     assert "Package: exampleapp" in control.read_text(encoding="utf-8")
 
 
-def test_arch_generates_pkgbuild_without_execution(tmp_path):
+def test_arch_generates_valid_line_separated_pkgbuild(tmp_path):
     written = generate(manifest(), "arch", tmp_path)
     assert written == [tmp_path / "PKGBUILD"]
-    assert "pkgname=exampleapp" in written[0].read_text(encoding="utf-8")
+    content = written[0].read_text(encoding="utf-8")
+    assert "pkgname=exampleapp\npkgver=1.0.0\n" in content
+    assert "build() {\n" in content
+    assert "\\n" not in content
+
+
+def test_arch_rejects_actual_newlines_in_commands(tmp_path):
+    data = manifest()
+    data["TARGETS"]["ARCH"]["BUILD_COMMANDS"] = ["echo safe\necho injected"]
+    with pytest.raises(GenerationError, match="may not contain newlines"):
+        generate(data, "arch", tmp_path)
 
 
 def test_appimage_requires_entrypoint(tmp_path):
@@ -77,7 +87,6 @@ def test_unknown_backend(tmp_path):
         generate(manifest(), "not-real", tmp_path)
 
 
-
 def test_debian_dependency_mapping_uses_uppercase_key_records(tmp_path):
     data = manifest()
     data["DEPENDENCIES"]["RUNTIME"] = ["pyside6"]
@@ -88,7 +97,6 @@ def test_debian_dependency_mapping_uses_uppercase_key_records(tmp_path):
     written = generate(data, "debian", tmp_path)
     control = written[0].read_text(encoding="utf-8")
     assert "python3-pyside6" in control
-
 
 
 def test_entry_point_backend_plugin_is_discovered(monkeypatch):

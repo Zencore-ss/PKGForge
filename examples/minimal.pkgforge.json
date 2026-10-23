@@ -21,7 +21,7 @@
   "TARGETS": {
     "DEBIAN": {
       "ENABLED": true,
-      "DEPENDENCY_MAP": {},
+      "DEPENDENCY_MAP": [],
       "SECTION": "utils",
       "ARCHITECTURE": "all"
     },

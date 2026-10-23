@@ -25,7 +25,8 @@ EXAMPLE: dict[str, object] = {
     "TARGETS": {
         "DEBIAN": {"ENABLED": True, "DEPENDENCY_MAP": {}, "SECTION": "utils", "ARCHITECTURE": "all"},
         "ARCH": {"ENABLED": True, "ARCHITECTURE": "any", "DEPENDS": [], "MAKEDEPENDS": [], "SOURCES": [], "BUILD_COMMANDS": ["# TODO: add reviewed build command"], "PACKAGE_COMMANDS": ['# TODO: install files into "$pkgdir"']},
-        "APPIMAGE": {"ENABLED": True}
+        "APPIMAGE": {"ENABLED": True},
+        "RPM": {"ENABLED": True, "RELEASE": "1"}
     },
     "PACKAGING": {"GENERATE_ONLY": True, "VALIDATE_ARTIFACTS": True, "OUTPUT_DIRECTORY": "dist"},
     "VERSIONING": {"STRATEGY": "semantic_versioning", "REQUIRE_APPROVAL": True}

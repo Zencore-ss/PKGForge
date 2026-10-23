@@ -25,28 +25,42 @@ def test_rejects_lowercase_keys():
 def test_rejects_missing_section():
     data = clone_example()
     del data["TARGETS"]
-    with pytest.raises(ManifestError, match="TARGETS"):
+    with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)
 
 
 def test_rejects_unknown_top_level_key():
     data = clone_example()
     data["TYPO"] = {}
-    with pytest.raises(ManifestError, match="unknown top-level"):
+    with pytest.raises(ManifestError, match="schema violation"):
+        validate_manifest_data(data)
+
+
+def test_rejects_unknown_project_key():
+    data = clone_example()
+    data["PROJECT"]["EXTRA_FIELD"] = "not defined by schema v1"
+    with pytest.raises(ManifestError, match="schema violation"):
+        validate_manifest_data(data)
+
+
+def test_rejects_wrong_field_type():
+    data = clone_example()
+    data["PROJECT"]["VERSION"] = 123
+    with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)
 
 
 def test_rejects_boolean_schema_version():
     data = clone_example()
     data["SCHEMA_VERSION"] = True
-    with pytest.raises(ManifestError, match="integer"):
+    with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)
 
 
 def test_rejects_wrong_schema_version():
     data = clone_example()
     data["SCHEMA_VERSION"] = 22
-    with pytest.raises(ManifestError, match="unsupported"):
+    with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)
 
 
@@ -61,3 +75,20 @@ def test_reports_json_location(tmp_path):
     path.write_text('{"SCHEMA_VERSION":', encoding="utf-8")
     with pytest.raises(ManifestError, match="line 1, column"):
         load_manifest(path)
+
+
+def test_rejects_duplicate_json_keys(tmp_path):
+    path = tmp_path / "duplicate.json"
+    path.write_text(
+        '{"SCHEMA_VERSION":1,"PROJECT":{},"PROJECT":{}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ManifestError, match="duplicate JSON object key"):
+        load_manifest(path)
+
+
+def test_rejects_non_object_versioning():
+    data = clone_example()
+    data["VERSIONING"] = []
+    with pytest.raises(ManifestError, match="VERSIONING must be a JSON object"):
+        validate_manifest_data(data)

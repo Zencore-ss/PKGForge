@@ -43,7 +43,9 @@ class DebianBackend(Backend):
         if not isinstance(section, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+/-]*", section):
             raise GenerationError("TARGETS.DEBIAN.SECTION contains invalid characters")
         architecture = target.get("ARCHITECTURE", "all")
-        if not isinstance(architecture, str) or not re.fullmatch(\n            r"[a-z0-9][a-z0-9-]*", architecture\n        ):
+        if not isinstance(architecture, str) or not re.fullmatch(
+            r"[a-z0-9][a-z0-9-]*", architecture
+        ):
             raise GenerationError("TARGETS.DEBIAN.ARCHITECTURE contains invalid characters")
         maintainer = project.get("MAINTAINER", "Unknown Maintainer")
         description = project["DESCRIPTION"]

@@ -9,14 +9,13 @@ description = "Extensible cross-platform software packaging engine"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "GR00T-User-706" }]
-dependencies = []
+dependencies = ["jsonschema>=4.23"]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8",
   "ruff>=0.6",
   "mypy>=1.10",
-  "jsonschema>=4.23",
   "build>=1.2",
   "twine>=5"
 ]
@@ -42,3 +41,6 @@ select = ["E", "F", "I", "UP", "B"]
 python_version = "3.11"
 strict = true
 mypy_path = "src"
+
+[tool.setuptools.package-data]
+pkgforge = ["schemas/*.json"]

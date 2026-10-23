@@ -22,23 +22,39 @@ class ArchBackend(Backend):
         pkgname = re.sub(r"[^a-z0-9@._+-]+", "-", project["NAME"].lower()).strip("-")
         if not pkgname:
             raise GenerationError("project name cannot be mapped to a valid Arch package name")
+
         version = project["VERSION"]
         if not re.fullmatch(r"[A-Za-z0-9.+_:-]+", version):
             raise GenerationError(f"version {version!r} contains unsafe PKGBUILD characters")
+
         target = manifest["TARGETS"].get("ARCH", {})
         sources = target.get("SOURCES", [])
-        if not isinstance(sources, list) or not all(isinstance(s, str) for s in sources):
+        if not isinstance(sources, list) or not all(isinstance(source, str) for source in sources):
             raise GenerationError("TARGETS.ARCH.SOURCES must be an array of strings")
+
         depends = target.get("DEPENDS", [])
         makedepends = target.get("MAKEDEPENDS", [])
         for key, values in (("DEPENDS", depends), ("MAKEDEPENDS", makedepends)):
-            if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
-                raise GenerationError(f"TARGETS.ARCH.{key} must be an array of non-empty strings")
-            if not all(re.fullmatch(r"[A-Za-z0-9@._+:-]+", value) for value in values):
-                raise GenerationError(f"TARGETS.ARCH.{key} contains unsafe package-name characters")
+            valid_values = isinstance(values, list) and all(
+                isinstance(value, str) and value for value in values
+            )
+            if not valid_values:
+                raise GenerationError(
+                    f"TARGETS.ARCH.{key} must be an array of non-empty strings"
+                )
+            if not all(
+                re.fullmatch(r"[A-Za-z0-9@._+:-]+", value) for value in values
+            ):
+                raise GenerationError(
+                    f"TARGETS.ARCH.{key} contains unsafe package-name characters"
+                )
+
         build_commands = target.get("BUILD_COMMANDS", [])
         package_commands = target.get("PACKAGE_COMMANDS", [])
-        command_groups = (("BUILD_COMMANDS", build_commands), ("PACKAGE_COMMANDS", package_commands))
+        command_groups = (
+            ("BUILD_COMMANDS", build_commands),
+            ("PACKAGE_COMMANDS", package_commands),
+        )
         for key, values in command_groups:
             if not isinstance(values, list) or not all(
                 isinstance(value, str) and value.strip() for value in values
@@ -46,11 +62,15 @@ class ArchBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.ARCH.{key} must be an array of non-empty strings"
                 )
-            if any("\n" in v or "\r" in v for v in values):
+            if any("\\n" in value or "\\r" in value for value in values):
                 raise GenerationError(f"TARGETS.ARCH.{key} may not contain newlines")
+
         architecture = target.get("ARCHITECTURE", "any")
-        if not isinstance(architecture, str) or not re.fullmatch(r"[A-Za-z0-9_]+", architecture):
+        if not isinstance(architecture, str) or not re.fullmatch(
+            r"[A-Za-z0-9_]+", architecture
+        ):
             raise GenerationError("TARGETS.ARCH.ARCHITECTURE contains invalid characters")
+
         lines = [
             f"pkgname={shlex.quote(pkgname)}",
             f"pkgver={shlex.quote(version.replace('-', '_'))}",
@@ -59,9 +79,9 @@ class ArchBackend(Backend):
             f"arch=({shlex.quote(architecture)})",
             f"url={shlex.quote(project.get('HOMEPAGE', ''))}",
             f"license=({shlex.quote(project['LICENSE'])})",
-            f"depends=({' '.join(shlex.quote(v) for v in depends)})",
-            f"makedepends=({' '.join(shlex.quote(v) for v in makedepends)})",
-            f"source=({' '.join(shlex.quote(v) for v in sources)})",
+            f"depends=({' '.join(shlex.quote(value) for value in depends)})",
+            f"makedepends=({' '.join(shlex.quote(value) for value in makedepends)})",
+            f"source=({' '.join(shlex.quote(value) for value in sources)})",
             "sha256sums=('SKIP')",
             "",
             "build() {",
@@ -73,4 +93,4 @@ class ArchBackend(Backend):
             "}",
             "",
         ]
-        return [write_text(output_dir, "PKGBUILD", "\n".join(lines))]
+        return [write_text(output_dir, "PKGBUILD", "\\n".join(lines))]

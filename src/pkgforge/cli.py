@@ -1,0 +1,97 @@
+"""Command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from . import __version__
+from .engine import generate, list_backends
+from .errors import PkgForgeError
+from .manifest import load_manifest, validate_manifest_data
+
+EXAMPLE: dict[str, object] = {
+    "SCHEMA_VERSION": 1,
+    "PROJECT": {"NAME": "ExampleApp", "VERSION": "1.0.0", "DESCRIPTION": "An example application", "LICENSE": "TBD", "MAINTAINER": "Example Maintainer <maintainer@example.invalid>", "HOMEPAGE": "https://example.invalid"},
+    "BUILD": {"LANGUAGE": "python", "SYSTEM": "setuptools", "ENTRY_POINT": "example-app"},
+    "DEPENDENCIES": {"BUILD": [], "RUNTIME": [], "OPTIONAL": []},
+    "TARGETS": {
+        "DEBIAN": {"ENABLED": True, "DEPENDENCY_MAP": {}, "SECTION": "utils", "ARCHITECTURE": "all"},
+        "ARCH": {"ENABLED": True, "ARCHITECTURE": "any", "DEPENDS": [], "MAKEDEPENDS": [], "SOURCES": [], "BUILD_COMMANDS": ["# TODO: add reviewed build command"], "PACKAGE_COMMANDS": ['# TODO: install files into "$pkgdir"']},
+        "APPIMAGE": {"ENABLED": True}
+    },
+    "PACKAGING": {"GENERATE_ONLY": True, "VALIDATE_ARTIFACTS": True, "OUTPUT_DIRECTORY": "dist"},
+    "VERSIONING": {"STRATEGY": "semantic_versioning", "REQUIRE_APPROVAL": True}
+}
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pkgforge", description="Universal software packaging engine")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+    init = sub.add_parser("init", help="create an example metadata file without overwriting")
+    init.add_argument("path", type=Path)
+    validate = sub.add_parser("validate", help="validate a JSON metadata file")
+    validate.add_argument("manifest", type=Path)
+    inspect = sub.add_parser("inspect", help="print a concise project summary")
+    inspect.add_argument("manifest", type=Path)
+    sub.add_parser("backends", help="list available generation backends")
+    gen = sub.add_parser("generate", help="generate packaging definitions without executing them")
+    gen.add_argument("manifest", type=Path)
+    gen.add_argument("--backend", required=True, choices=sorted(b["NAME"] for b in list_backends()))
+    gen.add_argument("--output", required=True, type=Path)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "init":
+            if args.path.exists():
+                raise PkgForgeError(f"refusing to overwrite existing file: {args.path}")
+            validate_manifest_data(EXAMPLE)
+            args.path.parent.mkdir(parents=True, exist_ok=True)
+            with args.path.open("x", encoding="utf-8", newline="\\n") as stream:
+                json.dump(EXAMPLE, stream, indent=2)
+                stream.write("\\n")
+            print(f"Created {args.path}")
+            return 0
+        if args.command == "validate":
+            data = load_manifest(args.manifest)
+            print(f"Valid: {args.manifest} (schema version {data['SCHEMA_VERSION']})")
+            return 0
+        if args.command == "inspect":
+            data = load_manifest(args.manifest)
+            project = data["PROJECT"]
+            enabled = [name.lower() for name, cfg in data["TARGETS"].items() if cfg.get("ENABLED", True) is True]
+            print(f"{project['NAME']} {project['VERSION']}\\n{project['DESCRIPTION']}")
+            print(f"Build: {data['BUILD']['LANGUAGE']} / {data['BUILD']['SYSTEM']}")
+            print(f"Enabled targets: {', '.join(enabled) or '(none)'}")
+            return 0
+        if args.command == "backends":
+            print(json.dumps(list_backends(), indent=2))
+            return 0
+        if args.command == "generate":
+            data = load_manifest(args.manifest)
+            written = generate(data, args.backend, args.output)
+            print(f"Generated {len(written)} file(s):")
+            for item in written:
+                print(f"  {item}")
+            print("No build commands were executed. Review generated files before using native tools.")
+            return 0
+        parser.error("unhandled command")
+    except PkgForgeError as exc:
+        print(f"pkgforge: error: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"pkgforge: filesystem error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

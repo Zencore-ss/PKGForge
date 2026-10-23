@@ -1,0 +1,69 @@
+import json
+
+import pytest
+
+from pkgforge.backends import get_backends
+from pkgforge.backends.base import write_text
+from pkgforge.cli import EXAMPLE
+from pkgforge.engine import generate
+from pkgforge.errors import GenerationError
+from pkgforge.manifest import validate_manifest_data
+
+
+def manifest():
+    return validate_manifest_data(json.loads(json.dumps(EXAMPLE)))
+
+
+def test_backend_registry():
+    assert set(get_backends()) == {"debian", "arch", "appimage"}
+
+
+def test_debian_requires_explicit_dependency_mapping(tmp_path):
+    data = manifest()
+    data["DEPENDENCIES"]["RUNTIME"] = ["pyside6"]
+    with pytest.raises(GenerationError, match="explicit Debian package mappings"):
+        generate(data, "debian", tmp_path)
+
+
+def test_debian_generates_control_file(tmp_path):
+    written = generate(manifest(), "debian", tmp_path)
+    control = tmp_path / "debian" / "control"
+    assert control in written
+    assert "Package: exampleapp" in control.read_text(encoding="utf-8")
+
+
+def test_arch_generates_pkgbuild_without_execution(tmp_path):
+    written = generate(manifest(), "arch", tmp_path)
+    assert written == [tmp_path / "PKGBUILD"]
+    assert "pkgname=exampleapp" in written[0].read_text(encoding="utf-8")
+
+
+def test_appimage_requires_entrypoint(tmp_path):
+    data = manifest()
+    data["BUILD"].pop("ENTRY_POINT")
+    with pytest.raises(GenerationError, match="ENTRY_POINT"):
+        generate(data, "appimage", tmp_path)
+
+
+def test_appimage_generates_scaffold(tmp_path):
+    written = generate(manifest(), "appimage", tmp_path)
+    assert len(written) == 2
+    assert (tmp_path / "AppDir" / "AppRun").exists()
+
+
+def test_no_overwrite(tmp_path):
+    destination = tmp_path / "PKGBUILD"
+    destination.write_text("keep this", encoding="utf-8")
+    with pytest.raises(GenerationError, match="refusing to overwrite"):
+        generate(manifest(), "arch", tmp_path)
+    assert destination.read_text(encoding="utf-8") == "keep this"
+
+
+def test_path_escape_rejected(tmp_path):
+    with pytest.raises(GenerationError, match="unsafe generated relative path"):
+        write_text(tmp_path, "../escape.txt", "nope")
+
+
+def test_unknown_backend(tmp_path):
+    with pytest.raises(GenerationError, match="unknown backend"):
+        generate(manifest(), "not-real", tmp_path)

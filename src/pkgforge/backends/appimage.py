@@ -35,4 +35,6 @@ class AppImageBackend(Backend):
             "Review AppRun, permissions, runtime dependencies, and desktop integration.\n"
             "Use linuxdeploy/appimagetool only in a controlled build environment.\n"
         )
-        return [write_text(output_dir, "AppDir/AppRun", apprun), write_text(output_dir, "AppDir/README.txt", readme)]
+        app_run_path = write_text(output_dir, "AppDir/AppRun", apprun)
+        readme_path = write_text(output_dir, "AppDir/README.txt", readme)
+        return [app_run_path, readme_path]

@@ -46,8 +46,6 @@ class ArchBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.ARCH.{key} must be an array of non-empty strings"
                 )
-            ):
-                raise GenerationError(f"TARGETS.ARCH.{key} must be an array of non-empty strings")
             if any("\n" in v or "\r" in v for v in values):
                 raise GenerationError(f"TARGETS.ARCH.{key} may not contain newlines")
         architecture = target.get("ARCHITECTURE", "any")

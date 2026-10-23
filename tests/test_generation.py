@@ -75,3 +75,16 @@ def test_path_escape_rejected(tmp_path):
 def test_unknown_backend(tmp_path):
     with pytest.raises(GenerationError, match="unknown backend"):
         generate(manifest(), "not-real", tmp_path)
+
+
+
+def test_debian_dependency_mapping_uses_uppercase_key_records(tmp_path):
+    data = manifest()
+    data["DEPENDENCIES"]["RUNTIME"] = ["pyside6"]
+    data["TARGETS"]["DEBIAN"]["DEPENDENCY_MAP"] = [
+        {"DEPENDENCY": "pyside6", "PACKAGE": "python3-pyside6"}
+    ]
+    data = validate_manifest_data(data)
+    written = generate(data, "debian", tmp_path)
+    control = written[0].read_text(encoding="utf-8")
+    assert "python3-pyside6" in control

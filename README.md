@@ -33,7 +33,7 @@ Generation writes only to the specified output directory. It does not build a pa
 
 ## Canonical manifest
 
-See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), and [the example manifest](examples/minimal.pkgforge.json). JSON objects such as `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, `PACKAGING`, and `VERSIONING` provide the named sections. pkgForge does not invent a new syntax.
+See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), and [the example manifest](examples/minimal.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md). JSON objects such as `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, `PACKAGING`, and `VERSIONING` provide the named sections. pkgForge does not invent a new syntax.
 
 ## Current backend status
 

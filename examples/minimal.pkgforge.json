@@ -53,6 +53,33 @@
   },
   "VERSIONING": {
     "STRATEGY": "semantic_versioning",
-    "REQUIRE_APPROVAL": true
+    "TAG_PREFIX": "v",
+    "REQUIRE_CLEAN": true,
+    "BREAKING_CHANGES": true,
+    "UNKNOWN_COMMIT": "ignore",
+    "MERGE_COMMITS": "ignore",
+    "IGNORED_TYPES": [
+      "docs",
+      "style",
+      "refactor",
+      "test",
+      "build",
+      "ci",
+      "chore"
+    ],
+    "COMMIT_TYPES": {
+      "FEAT": "minor",
+      "FIX": "patch",
+      "PERF": "patch",
+      "REVERT": "patch"
+    },
+    "COMMIT_VERSION": true,
+    "ANNOTATED_TAG": true,
+    "NOTES_FILE": "CHANGELOG.md",
+    "REQUIRE_CONFIRMATION": true,
+    "RELEASE_WHEN_NO_CHANGES": false,
+    "TEST_COMMANDS": [],
+    "BUILD_COMMANDS": [],
+    "ARTIFACT_PATHS": []
   }
 }

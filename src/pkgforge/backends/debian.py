@@ -74,7 +74,7 @@ class DebianBackend(Backend):
             f"Source: {package}\nSection: {section}\nPriority: optional\n"
             f"Maintainer: {_debian_text(maintainer)}\nBuild-Depends: debhelper-compat (= 13)\n"
             f"Standards-Version: 4.7.0\n\nPackage: {package}\nArchitecture: {architecture}\n"
-            f"Version: {_debian_text(version)}\nDepends: ${misc:Depends}, ${shlibs:Depends}"
+            f"Version: {_debian_text(version)}\nDepends: ${{misc:Depends}}, ${{shlibs:Depends}}"
             + (", " + ", ".join(mapped_deps) if mapped_deps else "")
             + f"\nDescription: {_debian_text(description)}\n"
         )

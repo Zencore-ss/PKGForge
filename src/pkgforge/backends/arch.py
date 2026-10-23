@@ -43,6 +43,10 @@ class ArchBackend(Backend):
             if not isinstance(values, list) or not all(
                 isinstance(value, str) and value.strip() for value in values
             ):
+                raise GenerationError(
+                    f"TARGETS.ARCH.{key} must be an array of non-empty strings"
+                )
+            ):
                 raise GenerationError(f"TARGETS.ARCH.{key} must be an array of non-empty strings")
             if any("\n" in v or "\r" in v for v in values):
                 raise GenerationError(f"TARGETS.ARCH.{key} may not contain newlines")
@@ -50,15 +54,25 @@ class ArchBackend(Backend):
         if not isinstance(architecture, str) or not re.fullmatch(r"[A-Za-z0-9_]+", architecture):
             raise GenerationError("TARGETS.ARCH.ARCHITECTURE contains invalid characters")
         lines = [
-            f"pkgname={shlex.quote(pkgname)}", f"pkgver={shlex.quote(version.replace('-', '_'))}",
-            "pkgrel=1", f"pkgdesc={shlex.quote(project['DESCRIPTION'])}",
+            f"pkgname={shlex.quote(pkgname)}",
+            f"pkgver={shlex.quote(version.replace('-', '_'))}",
+            "pkgrel=1",
+            f"pkgdesc={shlex.quote(project['DESCRIPTION'])}",
             f"arch=({shlex.quote(architecture)})",
             f"url={shlex.quote(project.get('HOMEPAGE', ''))}",
             f"license=({shlex.quote(project['LICENSE'])})",
             f"depends=({' '.join(shlex.quote(v) for v in depends)})",
             f"makedepends=({' '.join(shlex.quote(v) for v in makedepends)})",
-            f"source=({' '.join(shlex.quote(v) for v in sources)})", "sha256sums=('SKIP')", "",
-            "build() {", *[f"  {command}" for command in build_commands], "}", "",
-            "package() {", *[f"  {command}" for command in package_commands], "}", ""
+            f"source=({' '.join(shlex.quote(v) for v in sources)})",
+            "sha256sums=('SKIP')",
+            "",
+            "build() {",
+            *[f"  {command}" for command in build_commands],
+            "}",
+            "",
+            "package() {",
+            *[f"  {command}" for command in package_commands],
+            "}",
+            "",
         ]
         return [write_text(output_dir, "PKGBUILD", "\n".join(lines))]

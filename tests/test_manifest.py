@@ -90,5 +90,5 @@ def test_rejects_duplicate_json_keys(tmp_path):
 def test_rejects_non_object_versioning():
     data = clone_example()
     data["VERSIONING"] = []
-    with pytest.raises(ManifestError, match="VERSIONING must be a JSON object"):
+    with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)

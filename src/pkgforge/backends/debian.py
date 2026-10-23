@@ -60,7 +60,8 @@ class DebianBackend(Backend):
                 r"[a-z0-9][a-z0-9+.-]*", package_name
             ):
                 raise GenerationError(
-                    f"TARGETS.DEBIAN.DEPENDENCY_MAP[{index}].PACKAGE must be a valid Debian package name"
+                    f"TARGETS.DEBIAN.DEPENDENCY_MAP[{index}].PACKAGE must be "
+                    "a valid Debian package name"
                 )
             mappings[dependency] = package_name
 

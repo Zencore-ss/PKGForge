@@ -11,8 +11,10 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from .errors import PkgForgeError
 from .manifest import load_manifest
@@ -86,8 +88,7 @@ def find_git_root(start: str | Path = ".") -> Path:
             cwd=directory,
             check=False,
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=10,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:

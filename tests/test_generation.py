@@ -15,7 +15,7 @@ def manifest():
 
 
 def test_backend_registry():
-    assert set(get_backends()) == {"debian", "arch", "appimage"}
+    assert set(get_backends()) == {"debian", "arch", "appimage", "rpm"}
 
 
 def test_debian_requires_explicit_dependency_mapping(tmp_path):
@@ -49,6 +49,14 @@ def test_appimage_generates_scaffold(tmp_path):
     written = generate(manifest(), "appimage", tmp_path)
     assert len(written) == 2
     assert (tmp_path / "AppDir" / "AppRun").exists()
+
+
+def test_rpm_generates_spec_scaffold(tmp_path):
+    written = generate(manifest(), "rpm", tmp_path)
+    assert written == [tmp_path / "packaging" / "pkgforge.spec"]
+    content = written[0].read_text(encoding="utf-8")
+    assert "Name: ExampleApp" in content
+    assert "%files" in content
 
 
 def test_no_overwrite(tmp_path):

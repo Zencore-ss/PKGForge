@@ -40,6 +40,10 @@
     },
     "APPIMAGE": {
       "ENABLED": true
+    },
+    "RPM": {
+      "ENABLED": true,
+      "RELEASE": "1"
     }
   },
   "PACKAGING": {

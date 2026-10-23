@@ -1,11 +1,17 @@
-"""Initial packaging backends."""
+"""Initial packaging backend registry."""
 
 from .appimage import AppImageBackend
 from .arch import ArchBackend
 from .base import Backend
 from .debian import DebianBackend
+from .rpm import RPMBackend
 
-_BACKENDS: tuple[Backend, ...] = (DebianBackend(), ArchBackend(), AppImageBackend())
+_BACKENDS: tuple[Backend, ...] = (
+    DebianBackend(),
+    ArchBackend(),
+    AppImageBackend(),
+    RPMBackend(),
+)
 
 
 def get_backends() -> dict[str, Backend]:

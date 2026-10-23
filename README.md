@@ -1,18 +1,18 @@
 # pkgForge
 
-**pkgForge** is a cross-platform, extensible packaging engine. It uses one canonical JSON project manifest and dedicated backends to generate native packaging definitions and, when explicitly requested, build and validate distributable artifacts.
+**pkgForge** is a cross-platform, extensible software packaging engine. It uses one canonical JSON project manifest and independent backends to generate native packaging definitions. Actual package builds and artifact validation are separate capabilities and are reported honestly.
 
-The project is being developed in phases. Early releases focus on a stable metadata contract, safe file generation, useful diagnostics, and backend boundaries. A backend is not considered complete merely because it can emit a template.
+The project is being developed in phases. The current baseline provides manifest validation, a backend registry, starter generators for Debian, Arch, RPM, and AppImage, and an adapter to the SemVer Forge companion tool.
 
 ## Design principles
 
 - Canonical, versioned JSON metadata with `UPPERCASE_SNAKE_CASE` keys.
+- Nested JSON objects provide named metadata sections.
 - Strict parsing and semantic validation before generation.
-- Existing native build and packaging tools remain responsible for native artifacts.
+- Native packaging tools remain responsible for native artifacts.
 - Generating files, building packages, and validating artifacts are distinct operations.
-- No destructive project changes or release actions without explicit user intent.
+- No silent overwrites, package-manager execution, or release actions as side effects of generation.
 - Backends are independent modules behind a documented interface.
-- Cross-platform architecture; actual support is reported per backend and environment, never assumed.
 - Preserve existing project layouts unless the user explicitly asks to change them.
 
 ## Quick start
@@ -29,35 +29,50 @@ pkgforge backends
 pkgforge generate ./example-project/pkgforge.json --backend debian --output ./generated
 ```
 
-Generation writes only to the specified output directory. It does not build a package, install dependencies, modify the source project, or run generated scripts.
+Generation writes only to the specified output directory. It does not build a package, install dependencies, modify source files, or run generated recipes.
 
-## Manifest
+## Canonical manifest
 
-See [docs/manifest.md](docs/manifest.md) and [examples/minimal.pkgforge.json](examples/minimal.pkgforge.json). The initial format is JSON, not a custom file syntax. Top-level JSON objects act as named sections.
+See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), and [the example manifest](examples/minimal.pkgforge.json). JSON objects such as `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, `PACKAGING`, and `VERSIONING` provide the named sections. pkgForge does not invent a new syntax.
 
-## Backend status
+## Current backend status
 
-| Backend | Generates definitions | Builds artifact |
+| Backend | Current output | Builds artifact |
 |---|---|---|
-| Debian | Initial generator | Not implemented yet |
-| Arch Linux | Initial PKGBUILD generator | Not implemented yet |
-| AppImage | Initial AppDir recipe scaffold | Not implemented yet |\n| RPM | Initial spec-file scaffold | Not implemented yet |
-| RPM | Planned | Not implemented |
-| Flatpak | Planned | Not implemented |
-| Snap | Planned | Not implemented |
-| Python wheel/sdist | Planned | Not implemented |
-| Windows/macOS/BSD/OCI | Planned | Not implemented |
+| Debian | Starter `debian/control` | Not implemented |
+| Arch Linux | Starter `PKGBUILD` | Not implemented |
+| RPM | Starter spec file | Not implemented |
+| AppImage | AppDir scaffold and AppRun starter | Not implemented |
+| Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
 
-“Generates definitions” does not mean those definitions have been validated by the ecosystem's native tooling. Native builds and end-to-end artifact tests are future milestones.
+Generated definitions are scaffolds. They are not yet proof of a native-tool-valid recipe or a successfully built/validated package.
+
+## Semantic versioning
+
+pkgForge can generate a SemVer Forge companion configuration that points to the canonical `PROJECT.VERSION` JSON field. The uploaded SemVer Forge archive must be installed or its launcher provided via `PKGFORGE_SEMVER_FORGE`.
+
+From the root of a Git repository that contains `pkgforge.json`:
+
+```sh
+pkgforge version init
+pkgforge version current
+pkgforge version next --explain
+pkgforge version sync --dry-run
+pkgforge version release --dry-run
+```
+
+Read [the integration guide](docs/semver-forge-integration.md) before performing a release. Release commands can update the manifest and changelog and create local Git tags. They are never invoked as a side effect of package generation.
 
 ## Commands
 
 - `pkgforge init PATH`: create an example manifest without overwriting an existing file.
-- `pkgforge validate MANIFEST`: parse and validate metadata.
+- `pkgforge validate MANIFEST`: validate metadata.
 - `pkgforge inspect MANIFEST`: print a summary.
-- `pkgforge backends`: list registered backend capabilities.
-- `pkgforge generate MANIFEST --backend NAME --output DIR`: generate backend files without running them.
-- `pkgforge --version`: show the installed version.
+- `pkgforge backends`: list backend capabilities.
+- `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition scaffolds without executing them.
+- `pkgforge version init [MANIFEST]`: create the SemVer Forge TOML adapter config without overwriting.
+- `pkgforge version COMMAND [ARGS...]`: forward an explicit version operation to SemVer Forge.
+- `pkgforge --version`: show the installed pkgForge version.
 
 Use `pkgforge COMMAND --help` for details.
 
@@ -70,10 +85,8 @@ ruff check .
 mypy src
 ```
 
-## Security model
+## Security and release status
 
-pkgForge currently generates text files only. It does not execute generated build recipes, install software, fetch sources, or invoke package managers. The future build runner must implement explicit execution boundaries, controlled environments, timeouts, and clear approval semantics before it is enabled.
-
-## License
+pkgForge currently generates text definitions only. It does not invoke package managers, compilers, generated shell recipes, or downloaders. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
 
 Project licensing has not yet been selected. Do not assume a license until one is explicitly added.

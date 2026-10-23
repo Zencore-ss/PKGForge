@@ -21,14 +21,14 @@ class RPMBackend(Backend):
         name = re.sub(r"[^A-Za-z0-9.+_-]+", "-", project["NAME"]).strip("-._+")
         version = project["VERSION"]
         if not name or not re.fullmatch(r"[A-Za-z0-9.+_~-]+", version):
-            raise GenerationError("project NAME or VERSION cannot be represented safely in an RPM spec")
+            raise GenerationError(\n                "project NAME or VERSION cannot be represented safely in an RPM spec"\n            )
         description = project["DESCRIPTION"]
         if any(c in description for c in "\r\n"):
             raise GenerationError("PROJECT.DESCRIPTION must be a single-line string")
         target = manifest["TARGETS"].get("RPM", {})
         release = target.get("RELEASE", "1")
         if not isinstance(release, str) or not re.fullmatch(r"[A-Za-z0-9._]+", release):
-            raise GenerationError("TARGETS.RPM.RELEASE must contain only letters, numbers, dot, and underscore")
+            raise GenerationError(\n                "TARGETS.RPM.RELEASE must contain only letters, numbers, dot, and underscore"\n            )
         url = project.get("HOMEPAGE", "")
         if not isinstance(url, str) or any(c in url for c in "\r\n"):
             raise GenerationError("PROJECT.HOMEPAGE must be a single-line string")

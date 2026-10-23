@@ -16,7 +16,9 @@ dev = [
   "pytest>=8",
   "ruff>=0.6",
   "mypy>=1.10",
-  "jsonschema>=4.23"
+  "jsonschema>=4.23",
+  "build>=1.2",
+  "twine>=5"
 ]
 
 [project.scripts]

@@ -109,11 +109,14 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
         )
 
     project = data["PROJECT"]
-    if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_-]*", project["NAME"]):
-        # Keep the display name available in metadata; backend-specific package
-        # name mapping performs the stricter target-specific checks.
-        if not project["NAME"].strip():
-            raise _fail("PROJECT.NAME must not be blank", source)
+    for field in ("NAME", "VERSION", "DESCRIPTION", "LICENSE"):
+        if not project[field].strip():
+            raise _fail(f"PROJECT.{field} must not be blank", source)
+
+    build = data["BUILD"]
+    for field in ("LANGUAGE", "SYSTEM"):
+        if not build[field].strip():
+            raise _fail(f"BUILD.{field} must not be blank", source)
 
     dependencies = data["DEPENDENCIES"]
     for group in ("BUILD", "RUNTIME", "OPTIONAL"):

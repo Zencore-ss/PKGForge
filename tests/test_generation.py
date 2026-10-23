@@ -143,3 +143,27 @@ def test_backend_plugin_cannot_shadow_builtin(monkeypatch):
     )
     with pytest.raises(PkgForgeError, match="conflicts with a built-in"):
         backend_registry.get_backends()
+
+
+
+def test_toolchain_diagnostics_report_missing_tools(monkeypatch):
+    from pkgforge.engine import check_toolchains
+
+    monkeypatch.setattr(
+        "pkgforge.engine.shutil.which",
+        lambda command: "/usr/bin/makepkg" if command == "makepkg" else None,
+    )
+    report = check_toolchains("arch")
+    assert report["AVAILABLE"] is True
+    assert report["BACKENDS"]["arch"]["TOOLS"]["makepkg"] == "/usr/bin/makepkg"
+
+    missing = check_toolchains("debian")
+    assert missing["AVAILABLE"] is False
+    assert missing["BACKENDS"]["debian"]["TOOLS"]["dpkg-deb"] is None
+
+
+def test_toolchain_diagnostics_reject_unknown_backend():
+    from pkgforge.engine import check_toolchains
+
+    with pytest.raises(GenerationError, match="no native toolchain"):
+        check_toolchains("unknown")

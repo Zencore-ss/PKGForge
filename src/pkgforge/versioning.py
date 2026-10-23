@@ -114,6 +114,7 @@ def render_semver_config(
 
     tag_prefix = _get_string(settings, "TAG_PREFIX", "v", allow_empty=True)
     require_clean = _get_bool(settings, "REQUIRE_CLEAN", True)
+    baseline = _get_string(settings, "BASELINE", "", allow_empty=True)
     breaking_changes = _get_bool(settings, "BREAKING_CHANGES", True)
     unknown_commit = _get_string(settings, "UNKNOWN_COMMIT", "ignore")
     merge_commits = _get_string(settings, "MERGE_COMMITS", "ignore")
@@ -175,6 +176,7 @@ def render_semver_config(
         "[git]",
         f"tag_prefix = {_toml_string(tag_prefix)}",
         f"require_clean = {str(require_clean).lower()}",
+        *([f"baseline = {_toml_string(baseline)}"] if baseline else []),
         f"unknown_commit = {_toml_string(unknown_commit)}",
         f"merge_commits = {_toml_string(merge_commits)}",
         "",

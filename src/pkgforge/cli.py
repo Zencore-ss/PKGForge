@@ -15,7 +15,11 @@ from .manifest import load_manifest, validate_manifest_data
 
 EXAMPLE: dict[str, object] = {
     "SCHEMA_VERSION": 1,
-    "PROJECT": {"NAME": "ExampleApp", "VERSION": "1.0.0", "DESCRIPTION": "An example application", "LICENSE": "TBD", "MAINTAINER": "Example Maintainer <maintainer@example.invalid>", "HOMEPAGE": "https://example.invalid"},
+    "PROJECT": {
+        "NAME": "ExampleApp", "VERSION": "1.0.0", "DESCRIPTION": "An example application",
+        "LICENSE": "TBD", "MAINTAINER": "Example Maintainer <maintainer@example.invalid>",
+        "HOMEPAGE": "https://example.invalid"
+    },
     "BUILD": {"LANGUAGE": "python", "SYSTEM": "setuptools", "ENTRY_POINT": "example-app"},
     "DEPENDENCIES": {"BUILD": [], "RUNTIME": [], "OPTIONAL": []},
     "TARGETS": {

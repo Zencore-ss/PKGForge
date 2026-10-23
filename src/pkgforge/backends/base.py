@@ -24,6 +24,7 @@ class Backend(ABC):
 
 def write_text(output_dir: Path, relative_path: str, content: str) -> Path:
     """Write one UTF-8 text file confined to output_dir, without overwriting."""
+    output_dir.mkdir(parents=True, exist_ok=True)
     root = output_dir.resolve()
     relative = Path(relative_path)
     if relative.is_absolute() or ".." in relative.parts:

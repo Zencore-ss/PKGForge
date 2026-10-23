@@ -41,7 +41,7 @@ See [docs/manifest.md](docs/manifest.md) and [examples/minimal.pkgforge.json](ex
 |---|---|---|
 | Debian | Initial generator | Not implemented yet |
 | Arch Linux | Initial PKGBUILD generator | Not implemented yet |
-| AppImage | Initial AppDir recipe scaffold | Not implemented yet |
+| AppImage | Initial AppDir recipe scaffold | Not implemented yet |\n| RPM | Initial spec-file scaffold | Not implemented yet |
 | RPM | Planned | Not implemented |
 | Flatpak | Planned | Not implemented |
 | Snap | Planned | Not implemented |

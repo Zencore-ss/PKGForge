@@ -62,7 +62,6 @@ EXAMPLE: dict[str, Any] = {
     },
     "VERSIONING": {
         "STRATEGY": "semantic_versioning",
-        "REQUIRE_APPROVAL": True,
         "TAG_PREFIX": "v",
         "REQUIRE_CLEAN": True,
         "BREAKING_CHANGES": True,

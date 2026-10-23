@@ -123,7 +123,72 @@
         "properties": {
           "ENABLED": {
             "type": "boolean"
+          },
+          "DEPENDENCY_MAP": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "DEPENDENCY",
+                "PACKAGE"
+              ],
+              "properties": {
+                "DEPENDENCY": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "PACKAGE": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9+.-]*$"
+                }
+              }
+            }
+          },
+          "SECTION": {
+            "type": "string"
+          },
+          "ARCHITECTURE": {
+            "type": "string"
+          },
+          "RELEASE": {
+            "type": "string"
+          },
+          "DEPENDS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "MAKEDEPENDS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "SOURCES": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "BUILD_COMMANDS": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "PACKAGE_COMMANDS": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
+        },
+        "propertyNames": {
+          "pattern": "^[A-Z][A-Z0-9_]*$"
         }
       }
     },
@@ -144,10 +209,107 @@
       }
     },
     "VERSIONING": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "STRATEGY": {
+          "type": "string",
+          "enum": [
+            "semantic_versioning"
+          ]
+        },
+        "TAG_PREFIX": {
+          "type": "string"
+        },
+        "BASELINE": {
+          "type": "string"
+        },
+        "REQUIRE_CLEAN": {
+          "type": "boolean"
+        },
+        "BREAKING_CHANGES": {
+          "type": "boolean"
+        },
+        "UNKNOWN_COMMIT": {
+          "type": "string",
+          "enum": [
+            "ignore",
+            "patch",
+            "minor",
+            "major"
+          ]
+        },
+        "MERGE_COMMITS": {
+          "type": "string",
+          "enum": [
+            "ignore",
+            "patch",
+            "minor",
+            "major"
+          ]
+        },
+        "IGNORED_TYPES": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "COMMIT_TYPES": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "ignore",
+              "patch",
+              "minor",
+              "major"
+            ]
+          }
+        },
+        "COMMIT_VERSION": {
+          "type": "boolean"
+        },
+        "ANNOTATED_TAG": {
+          "type": "boolean"
+        },
+        "NOTES_FILE": {
+          "type": "string"
+        },
+        "REQUIRE_CONFIRMATION": {
+          "type": "boolean"
+        },
+        "RELEASE_WHEN_NO_CHANGES": {
+          "type": "boolean"
+        },
+        "TEST_COMMANDS": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "BUILD_COMMANDS": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ARTIFACT_PATHS": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "METADATA": {
-      "type": "object"
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9_]*$"
+      }
     }
   }
 }

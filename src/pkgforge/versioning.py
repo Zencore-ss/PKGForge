@@ -52,7 +52,8 @@ def _get_string(
 ) -> str:
     value = settings.get(key, default)
     if not isinstance(value, str) or (not allow_empty and not value.strip()):
-        raise PkgForgeError(f"VERSIONING.{key} must be a {'string' if allow_empty else 'non-empty string'}")
+        expected = "string" if allow_empty else "non-empty string"
+        raise PkgForgeError(f"VERSIONING.{key} must be a {expected}")
     if "\n" in value or "\r" in value:
         raise PkgForgeError(f"VERSIONING.{key} must not contain newline characters")
     return value
@@ -67,7 +68,9 @@ def _get_bool(settings: dict[str, Any], key: str, default: bool) -> bool:
 
 def _get_string_list(settings: dict[str, Any], key: str, default: list[str]) -> list[str]:
     value = settings.get(key, default)
-    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+    if not isinstance(value, list) or not all(
+        isinstance(item, str) and item.strip() for item in value
+    ):
         raise PkgForgeError(f"VERSIONING.{key} must be an array of non-empty strings")
     if any("\n" in item or "\r" in item for item in value):
         raise PkgForgeError(f"VERSIONING.{key} entries must not contain newline characters")
@@ -115,9 +118,13 @@ def render_semver_config(
     unknown_commit = _get_string(settings, "UNKNOWN_COMMIT", "ignore")
     merge_commits = _get_string(settings, "MERGE_COMMITS", "ignore")
     if unknown_commit not in {"ignore", "patch", "minor", "major"}:
-        raise PkgForgeError("VERSIONING.UNKNOWN_COMMIT must be ignore, patch, minor, or major")
+        raise PkgForgeError(
+            "VERSIONING.UNKNOWN_COMMIT must be ignore, patch, minor, or major"
+        )
     if merge_commits not in {"ignore", "patch", "minor", "major"}:
-        raise PkgForgeError("VERSIONING.MERGE_COMMITS must be ignore, patch, minor, or major")
+        raise PkgForgeError(
+            "VERSIONING.MERGE_COMMITS must be ignore, patch, minor, or major"
+        )
 
     ignored_types = _get_string_list(
         settings,
@@ -245,7 +252,14 @@ def run_semver_forge(root: str | Path, arguments: Sequence[str]) -> int:
                 "SemVer Forge was not found. Install the companion tool from the "
                 "semver-forge archive or set PKGFORGE_SEMVER_FORGE to its launcher path."
             )
-        command = [sys.executable, "-m", "semver_forge", "--project", str(project_root), *arguments]
+        command = [
+            sys.executable,
+            "-m",
+            "semver_forge",
+            "--project",
+            str(project_root),
+            *arguments,
+        ]
 
     try:
         result = subprocess.run(command, cwd=project_root, check=False)

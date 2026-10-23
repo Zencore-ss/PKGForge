@@ -38,8 +38,11 @@ class ArchBackend(Backend):
                 raise GenerationError(f"TARGETS.ARCH.{key} contains unsafe package-name characters")
         build_commands = target.get("BUILD_COMMANDS", [])
         package_commands = target.get("PACKAGE_COMMANDS", [])
-        for key, values in (("BUILD_COMMANDS", build_commands), ("PACKAGE_COMMANDS", package_commands)):
-            if not isinstance(values, list) or not all(isinstance(v, str) and v.strip() for v in values):
+        command_groups = (("BUILD_COMMANDS", build_commands), ("PACKAGE_COMMANDS", package_commands))
+        for key, values in command_groups:
+            if not isinstance(values, list) or not all(
+                isinstance(value, str) and value.strip() for value in values
+            ):
                 raise GenerationError(f"TARGETS.ARCH.{key} must be an array of non-empty strings")
             if any("\n" in v or "\r" in v for v in values):
                 raise GenerationError(f"TARGETS.ARCH.{key} may not contain newlines")
@@ -49,7 +52,8 @@ class ArchBackend(Backend):
         lines = [
             f"pkgname={shlex.quote(pkgname)}", f"pkgver={shlex.quote(version.replace('-', '_'))}",
             "pkgrel=1", f"pkgdesc={shlex.quote(project['DESCRIPTION'])}",
-            f"arch=({shlex.quote(architecture)})", f"url={shlex.quote(project.get('HOMEPAGE', ''))}",
+            f"arch=({shlex.quote(architecture)})",
+            f"url={shlex.quote(project.get('HOMEPAGE', ''))}",
             f"license=({shlex.quote(project['LICENSE'])})",
             f"depends=({' '.join(shlex.quote(v) for v in depends)})",
             f"makedepends=({' '.join(shlex.quote(v) for v in makedepends)})",

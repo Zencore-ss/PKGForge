@@ -13,6 +13,12 @@ from . import __version__
 from .engine import generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
+from .versioning import (
+    SEMVER_COMMANDS,
+    find_git_root,
+    initialize_semver_config,
+    run_semver_forge,
+)
 
 EXAMPLE: dict[str, Any] = {
     "SCHEMA_VERSION": 1,
@@ -57,6 +63,26 @@ EXAMPLE: dict[str, Any] = {
     "VERSIONING": {
         "STRATEGY": "semantic_versioning",
         "REQUIRE_APPROVAL": True,
+        "TAG_PREFIX": "v",
+        "REQUIRE_CLEAN": True,
+        "BREAKING_CHANGES": True,
+        "UNKNOWN_COMMIT": "ignore",
+        "MERGE_COMMITS": "ignore",
+        "IGNORED_TYPES": ["docs", "style", "refactor", "test", "build", "ci", "chore"],
+        "COMMIT_TYPES": {
+            "FEAT": "minor",
+            "FIX": "patch",
+            "PERF": "patch",
+            "REVERT": "patch",
+        },
+        "COMMIT_VERSION": True,
+        "ANNOTATED_TAG": True,
+        "NOTES_FILE": "CHANGELOG.md",
+        "REQUIRE_CONFIRMATION": True,
+        "RELEASE_WHEN_NO_CHANGES": False,
+        "TEST_COMMANDS": [],
+        "BUILD_COMMANDS": [],
+        "ARTIFACT_PATHS": [],
     },
 }
 
@@ -91,6 +117,16 @@ def _parser() -> argparse.ArgumentParser:
         choices=sorted(backend["NAME"] for backend in list_backends()),
     )
     gen.add_argument("--output", required=True, type=Path)
+
+    version = sub.add_parser(
+        "version",
+        help="plan and manage semantic versions through SemVer Forge",
+    )
+    version.add_argument(
+        "operation",
+        help="init, current, doctor, status, next, bump, sync, release, changelog, or verification",
+    )
+    version.add_argument("operation_args", nargs=argparse.REMAINDER)
     return parser
 
 
@@ -123,7 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for name, cfg in data["TARGETS"].items()
                 if cfg.get("ENABLED", True) is True
             ]
-            print(f"{project['NAME']} {project['VERSION']}\\n{project['DESCRIPTION']}")
+            print(f"{project['NAME']} {project['VERSION']}\n{project['DESCRIPTION']}")
             print(f"Build: {data['BUILD']['LANGUAGE']} / {data['BUILD']['SYSTEM']}")
             print(f"Enabled targets: {', '.join(enabled) or '(none)'}")
             return 0
@@ -143,6 +179,43 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "Review generated files before using native tools."
             )
             return 0
+
+        if args.command == "version":
+            if args.operation == "init":
+                if len(args.operation_args) > 1:
+                    raise PkgForgeError(
+                        "usage: pkgforge version init [PATH_TO_PKGFORGE_JSON]"
+                    )
+                manifest_path = (
+                    Path(args.operation_args[0])
+                    if args.operation_args
+                    else Path("pkgforge.json")
+                )
+                config_path = initialize_semver_config(manifest_path)
+                print(f"Created {config_path}")
+                print(
+                    "SemVer Forge reads PROJECT.VERSION from the canonical JSON manifest. "
+                    "No release action was performed."
+                )
+                return 0
+
+            if args.operation not in SEMVER_COMMANDS:
+                allowed = ", ".join(["init", *sorted(SEMVER_COMMANDS)])
+                raise PkgForgeError(
+                    f"unknown version operation {args.operation!r}; "
+                    f"supported operations: {allowed}"
+                )
+
+            root = find_git_root(Path.cwd())
+            manifest_path = root / "pkgforge.json"
+            load_manifest(manifest_path)
+            config_path = root / ".semver-forge.toml"
+            if not config_path.is_file():
+                raise PkgForgeError(
+                    f"SemVer Forge configuration is missing: {config_path}; "
+                    "run 'pkgforge version init' first"
+                )
+            return run_semver_forge(root, [args.operation, *args.operation_args])
 
         parser.error("unhandled command")
     except PkgForgeError as exc:

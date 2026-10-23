@@ -104,9 +104,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise PkgForgeError(f"refusing to overwrite existing file: {args.path}")
             validate_manifest_data(EXAMPLE)
             args.path.parent.mkdir(parents=True, exist_ok=True)
-            with args.path.open("x", encoding="utf-8", newline="\\n") as stream:
+            with args.path.open("x", encoding="utf-8", newline="\n") as stream:
                 json.dump(EXAMPLE, stream, indent=2)
-                stream.write("\\n")
+                stream.write("\n")
             print(f"Created {args.path}")
             return 0
 

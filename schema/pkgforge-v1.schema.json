@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pkgforge.invalid/schema/pkgforge-v1.schema.json",
+  "title": "pkgForge canonical manifest v1",
+  "description": "Initial structural schema for pkgForge. Semantic and backend validation is also required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "SCHEMA_VERSION",
+    "PROJECT",
+    "BUILD",
+    "DEPENDENCIES",
+    "TARGETS",
+    "PACKAGING"
+  ],
+  "properties": {
+    "SCHEMA_VERSION": {
+      "const": 1
+    },
+    "PROJECT": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "NAME",
+        "VERSION",
+        "DESCRIPTION",
+        "LICENSE"
+      ],
+      "properties": {
+        "NAME": {
+          "type": "string",
+          "minLength": 1
+        },
+        "VERSION": {
+          "type": "string",
+          "minLength": 1
+        },
+        "DESCRIPTION": {
+          "type": "string",
+          "minLength": 1
+        },
+        "LICENSE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "MAINTAINER": {
+          "type": "string"
+        },
+        "HOMEPAGE": {
+          "type": "string",
+          "format": "uri"
+        },
+        "IDENTIFIER": {
+          "type": "string"
+        }
+      }
+    },
+    "BUILD": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "LANGUAGE",
+        "SYSTEM"
+      ],
+      "properties": {
+        "LANGUAGE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "SYSTEM": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ENTRY_POINT": {
+          "type": "string"
+        },
+        "SOURCE_DIRECTORY": {
+          "type": "string"
+        },
+        "BUILD_COMMANDS": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DEPENDENCIES": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "BUILD": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "RUNTIME": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "OPTIONAL": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "TARGETS": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "ENABLED": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "PACKAGING": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "GENERATE_ONLY": {
+          "type": "boolean"
+        },
+        "VALIDATE_ARTIFACTS": {
+          "type": "boolean"
+        },
+        "OUTPUT_DIRECTORY": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VERSIONING": {
+      "type": "object"
+    },
+    "METADATA": {
+      "type": "object"
+    }
+  }
+}

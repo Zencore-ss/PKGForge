@@ -24,17 +24,25 @@ class RPMBackend(Backend):
             raise GenerationError(
                 "project NAME or VERSION cannot be represented safely in an RPM spec"
             )
-            raise GenerationError("PROJECT.DESCRIPTION must be a single-line string")
+
+        description = project["DESCRIPTION"]
+        if any(char in description for char in "\r\n%"):
+            raise GenerationError("PROJECT.DESCRIPTION contains unsupported RPM spec characters")
+
         target = manifest["TARGETS"].get("RPM", {})
         release = target.get("RELEASE", "1")
         if not isinstance(release, str) or not re.fullmatch(r"[A-Za-z0-9._]+", release):
             raise GenerationError(
                 "TARGETS.RPM.RELEASE must contain only letters, numbers, dot, and underscore"
             )
-            raise GenerationError("PROJECT.HOMEPAGE must be a single-line string")
+
+        url = project.get("HOMEPAGE", "")
+        if not isinstance(url, str) or any(char in url for char in "\r\n%"):
+            raise GenerationError("PROJECT.HOMEPAGE contains unsupported RPM spec characters")
         license_name = project["LICENSE"]
-        if any(c in license_name for c in "\r\n%"):
+        if any(char in license_name for char in "\r\n%"):
             raise GenerationError("PROJECT.LICENSE contains unsupported RPM spec characters")
+
         content = (
             f"Name: {name}\nVersion: {version}\nRelease: {release}%{{?dist}}\n"
             f"Summary: {description}\nLicense: {license_name}\nURL: {url}\n"

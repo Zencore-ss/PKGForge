@@ -277,3 +277,19 @@ def test_build_deb_rejects_missing_payload(tmp_path):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(GenerationError, match="does not exist"):
         build_deb(path, tmp_path / "dist")
+
+
+
+def test_debian_profile_uses_standard_linux_prefix(tmp_path):
+    data = manifest()
+    data["TARGETS"]["DEBIAN"]["PROFILE"] = "debian"
+    data["TARGETS"]["DEBIAN"]["DATA_FILES"] = [
+        {"SOURCE": "usr/bin/example", "DESTINATION": "bin/example"}
+    ]
+    written = generate(validate_manifest_data(data), "debian", tmp_path)
+    config = json.loads(
+        (tmp_path / "debian" / "termux-create-package.json").read_text(encoding="utf-8")
+    )
+    assert len(written) == 2
+    assert config["installation_prefix"] == "/usr"
+    assert config["data_files"]["bin/example"]["source"] == "usr/bin/example"

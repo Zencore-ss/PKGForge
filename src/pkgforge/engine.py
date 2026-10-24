@@ -27,7 +27,8 @@ def list_backends() -> list[dict[str, Any]]:
             "DESCRIPTION": backend.description,
             "SUPPORTED_PLATFORMS": list(backend.supported_platforms),
             "GENERATED_FILES": list(backend.generated_files),
-            "BUILD_SUPPORTED": False,
+            "BUILD_SUPPORTED": backend.name == "debian",
+            "BUILD_PROFILES": ["termux"] if backend.name == "debian" else [],
         }
         for backend in get_backends().values()
     ]
@@ -124,7 +125,12 @@ def build_termux_deb(
     if not files_root.is_dir():
         raise GenerationError(f"package FILES_DIR does not exist or is not a directory: {files_root}")
 
-    for index, item in enumerate(target.get("DATA_FILES", [])):
+    data_files = target.get("DATA_FILES", [])
+    if not data_files:
+        raise GenerationError(
+            "Termux package builds require at least one TARGETS.DEBIAN.DATA_FILES entry"
+        )
+    for index, item in enumerate(data_files):
         source = (files_root / item["SOURCE"]).resolve()
         if files_root != source and files_root not in source.parents:
             raise GenerationError(

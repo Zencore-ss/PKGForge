@@ -185,6 +185,53 @@
             "items": {
               "type": "string"
             }
+          },
+          "PROFILE": {
+            "type": "string",
+            "enum": [
+              "debian",
+              "termux"
+            ]
+          },
+          "PRIORITY": {
+            "type": "string"
+          },
+          "PACKAGE_NAME": {
+            "type": "string",
+            "minLength": 2,
+            "pattern": "^[a-z0-9][a-z0-9+.-]+$"
+          },
+          "INSTALLATION_PREFIX": {
+            "type": "string",
+            "minLength": 1
+          },
+          "FILES_DIR": {
+            "type": "string",
+            "minLength": 1
+          },
+          "DATA_FILES": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "SOURCE",
+                "DESTINATION"
+              ],
+              "properties": {
+                "SOURCE": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "DESTINATION": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "FIX_PERMISSIONS": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         },
         "propertyNames": {

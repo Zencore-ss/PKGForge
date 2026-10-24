@@ -1,0 +1,93 @@
+{
+  "SCHEMA_VERSION": 1,
+  "PROJECT": {
+    "NAME": "ExampleApp",
+    "VERSION": "1.0.0",
+    "DESCRIPTION": "An example application",
+    "LICENSE": "TBD",
+    "MAINTAINER": "Example Maintainer <maintainer@example.invalid>",
+    "HOMEPAGE": "https://example.invalid"
+  },
+  "BUILD": {
+    "LANGUAGE": "python",
+    "SYSTEM": "setuptools",
+    "ENTRY_POINT": "example-app"
+  },
+  "DEPENDENCIES": {
+    "BUILD": [],
+    "RUNTIME": [],
+    "OPTIONAL": []
+  },
+  "TARGETS": {
+    "DEBIAN": {
+      "ENABLED": true,
+      "DEPENDENCY_MAP": [],
+      "SECTION": "utils",
+      "ARCHITECTURE": "all",
+      "PROFILE": "termux",
+      "FILES_DIR": "termux-package-files",
+      "DATA_FILES": [
+        {
+          "SOURCE": "share/doc/pkgforge-example/README.txt",
+          "DESTINATION": "share/doc/pkgforge-example/README.txt"
+        }
+      ]
+    },
+    "ARCH": {
+      "ENABLED": true,
+      "ARCHITECTURE": "any",
+      "DEPENDS": [],
+      "MAKEDEPENDS": [],
+      "SOURCES": [],
+      "BUILD_COMMANDS": [
+        "# TODO: add reviewed build command"
+      ],
+      "PACKAGE_COMMANDS": [
+        "# TODO: install files into \"$pkgdir\""
+      ]
+    },
+    "APPIMAGE": {
+      "ENABLED": true
+    },
+    "RPM": {
+      "ENABLED": true,
+      "RELEASE": "1"
+    }
+  },
+  "PACKAGING": {
+    "GENERATE_ONLY": true,
+    "VALIDATE_ARTIFACTS": true,
+    "OUTPUT_DIRECTORY": "dist"
+  },
+  "VERSIONING": {
+    "STRATEGY": "semantic_versioning",
+    "TAG_PREFIX": "v",
+    "REQUIRE_CLEAN": true,
+    "BREAKING_CHANGES": true,
+    "UNKNOWN_COMMIT": "ignore",
+    "MERGE_COMMITS": "ignore",
+    "IGNORED_TYPES": [
+      "docs",
+      "style",
+      "refactor",
+      "test",
+      "build",
+      "ci",
+      "chore"
+    ],
+    "COMMIT_TYPES": {
+      "FEAT": "minor",
+      "FIX": "patch",
+      "PERF": "patch",
+      "REVERT": "patch"
+    },
+    "COMMIT_VERSION": true,
+    "ANNOTATED_TAG": true,
+    "NOTES_FILE": "CHANGELOG.md",
+    "REQUIRE_CONFIRMATION": true,
+    "RELEASE_WHEN_NO_CHANGES": false,
+    "TEST_COMMANDS": [],
+    "BUILD_COMMANDS": [],
+    "ARTIFACT_PATHS": []
+  }
+}

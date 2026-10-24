@@ -112,13 +112,13 @@ class DebianBackend(Backend):
         maintainer = project.get("MAINTAINER", "Unknown Maintainer")
         description = project["DESCRIPTION"]
         homepage = project.get("HOMEPAGE", "")
-        if not isinstance(maintainer, str) or any(char in maintainer for char in "\\r\\n"):
+        if not isinstance(maintainer, str) or any(char in maintainer for char in "\r\n"):
             raise GenerationError("PROJECT.MAINTAINER must be a single-line string")
         if not isinstance(description, str) or any(
-            char in description for char in "\\r\\n"
+            char in description for char in "\r\n"
         ):
             raise GenerationError("PROJECT.DESCRIPTION must be a single-line string")
-        if not isinstance(homepage, str) or any(char in homepage for char in "\\r\\n"):
+        if not isinstance(homepage, str) or any(char in homepage for char in "\r\n"):
             raise GenerationError("PROJECT.HOMEPAGE must be a single-line string")
 
         raw_mappings = target.get("DEPENDENCY_MAP", [])
@@ -207,20 +207,20 @@ class DebianBackend(Backend):
             "deb_dir": ".",
         }
         control_preview = (
-            f"Package: {package}\\n"
-            f"Version: {version}\\n"
-            f"Architecture: {architecture}\\n"
-            f"Maintainer: {maintainer}\\n"
-            f"Section: {section}\\n"
-            f"Priority: {priority}\\n"
-            + (f"Depends: {', '.join(mapped_dependencies)}\\n" if mapped_dependencies else "")
-            + (f"Homepage: {homepage}\\n" if homepage else "")
-            + f"Description: {description}\\n"
+            f"Package: {package}\n"
+            f"Version: {version}\n"
+            f"Architecture: {architecture}\n"
+            f"Maintainer: {maintainer}\n"
+            f"Section: {section}\n"
+            f"Priority: {priority}\n"
+            + (f"Depends: {', '.join(mapped_dependencies)}\n" if mapped_dependencies else "")
+            + (f"Homepage: {homepage}\n" if homepage else "")
+            + f"Description: {description}\n"
         )
         preview = write_text(output_dir, "debian/control", control_preview)
         tool_config = write_text(
             output_dir,
             "debian/termux-create-package.json",
-            json.dumps(tool_manifest, indent=2, ensure_ascii=False) + "\\n",
+            json.dumps(tool_manifest, indent=2, ensure_ascii=False) + "\n",
         )
         return [preview, tool_config]

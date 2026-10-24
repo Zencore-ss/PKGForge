@@ -13,7 +13,7 @@ from .backends import get_backends
 from .errors import GenerationError
 
 NATIVE_TOOLCHAINS: dict[str, tuple[str, ...]] = {
-    "debian": ("dpkg-deb",),
+    "debian": ("termux-create-package", "dpkg-deb"),
     "arch": ("makepkg",),
     "rpm": ("rpmbuild",),
     "appimage": ("appimagetool",),
@@ -39,19 +39,19 @@ def check_toolchains(
 ) -> dict[str, Any]:
     """Report native packaging executables available on PATH without executing them."""
     toolchains = NATIVE_TOOLCHAINS
-    if profile is not None and (backend_name != "debian" or profile != "termux"):
-        raise GenerationError("only the Debian backend supports the 'termux' doctor profile")
+    if profile is not None and (
+        backend_name != "debian" or profile not in {"debian", "termux"}
+    ):
+        raise GenerationError(
+            "the Debian backend supports only the 'debian' and 'termux' profiles"
+        )
     if backend_name is not None:
         if backend_name not in toolchains:
             raise GenerationError(
                 f"no native toolchain is registered for {backend_name!r}; "
                 f"supported backends: {', '.join(sorted(toolchains))}"
             )
-        commands = (
-            ("termux-create-package", "dpkg-deb")
-            if profile == "termux"
-            else toolchains[backend_name]
-        )
+        commands = toolchains[backend_name]
         key = f"{backend_name}:{profile}" if profile else backend_name
         toolchains = {key: commands}
 
@@ -93,12 +93,12 @@ def generate(manifest: dict[str, Any], backend_name: str, output_dir: str | Path
 
 
 
-def build_termux_deb(
+def build_deb(
     manifest_path: str | Path,
     output_dir: str | Path,
     timeout: int = 1800,
 ) -> Path:
-    """Build and inspect a Termux .deb using termux-create-package and dpkg-deb."""
+    """Build and inspect a Debian-family .deb using termux-create-package and dpkg-deb."""
     from .manifest import load_manifest
 
     manifest_file = Path(manifest_path).resolve()
@@ -109,10 +109,9 @@ def build_termux_deb(
 
     manifest = load_manifest(manifest_file)
     target = manifest["TARGETS"].get("DEBIAN", {})
-    if target.get("PROFILE", "debian") != "termux":
-        raise GenerationError(
-            "this build command currently supports TARGETS.DEBIAN.PROFILE='termux' only"
-        )
+    profile = target.get("PROFILE", "debian")
+    if profile not in {"debian", "termux"}:
+        raise GenerationError("unsupported Debian package profile")
 
     output = Path(output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -128,7 +127,7 @@ def build_termux_deb(
     data_files = target.get("DATA_FILES", [])
     if not data_files:
         raise GenerationError(
-            "Termux package builds require at least one TARGETS.DEBIAN.DATA_FILES entry"
+            "Debian package builds require at least one TARGETS.DEBIAN.DATA_FILES entry"
         )
     for index, item in enumerate(data_files):
         source = (files_root / item["SOURCE"]).resolve()

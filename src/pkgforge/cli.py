@@ -82,6 +82,7 @@ EXAMPLE: dict[str, Any] = {
         "TEST_COMMANDS": [],
         "BUILD_COMMANDS": [],
         "ARTIFACT_PATHS": [],
+        "SYNC_TARGETS": [],
     },
 }
 

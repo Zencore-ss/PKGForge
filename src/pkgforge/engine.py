@@ -205,22 +205,50 @@ def build_termux_deb(
             raise GenerationError(
                 f"package was created at {artifact}, but dpkg-deb is unavailable for validation"
             )
-        try:
-            validation = subprocess.run(
-                [dpkg_deb, "--info", str(artifact)],
-                cwd=output,
-                capture_output=True,
-                text=True,
-                timeout=60,
-                check=False,
+        validation_commands = (
+            ["--info", str(artifact)],
+            ["--contents", str(artifact)],
+            ["--field", str(artifact), "Package", "Version", "Architecture"],
+        )
+        validation_results: list[subprocess.CompletedProcess[str]] = []
+        for arguments in validation_commands:
+            try:
+                validation = subprocess.run(
+                    [dpkg_deb, *arguments],
+                    cwd=output,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise GenerationError(
+                    f"package was created at {artifact}, but dpkg-deb validation "
+                    f"could not run: {exc}"
+                ) from exc
+            if validation.returncode != 0:
+                detail = validation.stderr.strip() or validation.stdout.strip()
+                raise GenerationError(
+                    f"package was created but dpkg-deb rejected it: {detail}"
+                )
+            validation_results.append(validation)
+
+        expected_fields = [package, version, architecture]
+        actual_fields = validation_results[2].stdout.splitlines()
+        if actual_fields != expected_fields:
+            raise GenerationError(
+                "package metadata does not match the manifest: "
+                f"expected {expected_fields!r}, got {actual_fields!r}"
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        contents = validation_results[1].stdout
+        missing_payload = [
+            item["DESTINATION"]
+            for item in data_files
+            if item["DESTINATION"] not in contents
+        ]
+        if missing_payload:
             raise GenerationError(
-                f"package was created at {artifact}, but dpkg-deb validation could not run: {exc}"
-            ) from exc
-        if validation.returncode != 0:
-            detail = validation.stderr.strip() or validation.stdout.strip()
-            raise GenerationError(
-                f"package was created but dpkg-deb rejected it: {detail}"
+                "package archive is missing declared payload destinations: "
+                + ", ".join(missing_payload)
             )
         return artifact

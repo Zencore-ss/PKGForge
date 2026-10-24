@@ -89,7 +89,7 @@ mypy src
 
 ## Security and release status
 
-Generation commands only write text definitions and do not execute recipes. The explicit Termux build command invokes termux-create-package and dpkg-deb as argument arrays without a shell, uses a timeout, and does not install the package or modify the active Termux prefix. Conventional Debian build execution is not implemented yet. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
+Generation commands only write text definitions and do not execute recipes. The explicit Termux build command invokes termux-create-package and dpkg-deb as argument arrays without a shell, uses a timeout, and does not install the package or modify the active Termux prefix. Both Debian and Termux profiles use the native builder. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
 
 Project licensing has not yet been selected. Do not assume a license until one is explicitly added.
 
@@ -152,7 +152,7 @@ independent and does not require runtime dependencies.
 
 The build command invokes `termux-create-package` directly without a shell,
 uses a bounded timeout, refuses to overwrite an existing package, and then
-runs `dpkg-deb --info` against the resulting archive. It does not install the
+runs `dpkg-deb --info`, `--contents`, and `--field` against the resulting archive to inspect its metadata and payload. It does not install the
 package or modify the active Termux prefix. Install the official
 [termux-create-package](https://github.com/termux/termux-create-package)
 utility separately; it is not installed automatically by pkgForge.

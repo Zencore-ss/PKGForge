@@ -163,6 +163,36 @@ def render_semver_config(
     test_commands = _get_string_list(settings, "TEST_COMMANDS", [])
     build_commands = _get_string_list(settings, "BUILD_COMMANDS", [])
     artifact_paths = _get_string_list(settings, "ARTIFACT_PATHS", [])
+    sync_targets = settings.get("SYNC_TARGETS", [])
+    if not isinstance(sync_targets, list):
+        raise PkgForgeError("VERSIONING.SYNC_TARGETS must be an array of objects")
+    rendered_targets: list[str] = []
+    seen_target_files: set[str] = set()
+    for index, target in enumerate(sync_targets):
+        label = f"VERSIONING.SYNC_TARGETS[{index}]"
+        if not isinstance(target, dict) or set(target) - {"TYPE", "FILE", "KEY"}:
+            raise PkgForgeError(f"{label} must contain only TYPE, FILE, and optional KEY")
+        target_type, target_file, target_key = target.get("TYPE"), target.get("FILE"), target.get("KEY")
+        if target_type not in {"text", "json", "shell", "debian"}:
+            raise PkgForgeError(f"{label}.TYPE must be text, json, shell, or debian")
+        if not isinstance(target_file, str) or not target_file.strip():
+            raise PkgForgeError(f"{label}.FILE must be a non-empty relative path")
+        target_path = Path(target_file)
+        if target_path.is_absolute() or ".." in target_path.parts:
+            raise PkgForgeError(f"{label}.FILE must not be absolute or escape the project root")
+        normalized_file = target_path.as_posix()
+        if normalized_file in seen_target_files:
+            raise PkgForgeError(f"{label}.FILE duplicates another synchronization target")
+        seen_target_files.add(normalized_file)
+        if target_type in {"json", "shell"}:
+            if not isinstance(target_key, str) or not target_key.strip() or any(not part for part in target_key.split(".")):
+                raise PkgForgeError(f"{label}.KEY is required and must be valid for {target_type} targets")
+        elif target_key is not None:
+            raise PkgForgeError(f"{label}.KEY is not used by {target_type} targets")
+        fields = [f"type = {_toml_string(target_type)}", f"file = {_toml_string(normalized_file)}"]
+        if target_key is not None:
+            fields.append(f"key = {_toml_string(target_key)}")
+        rendered_targets.append("{ " + ", ".join(fields) + " }")
 
     lines = [
         "[project]",
@@ -196,7 +226,7 @@ def render_semver_config(
         [
             "",
             "[sync]",
-            "targets = []",
+            "targets = [" + ", ".join(rendered_targets) + "]",
             "",
             "[release]",
             f"commit_version = {str(commit_version).lower()}",

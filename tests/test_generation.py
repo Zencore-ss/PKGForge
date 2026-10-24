@@ -6,7 +6,7 @@ import pytest
 from pkgforge.backends import get_backends
 from pkgforge.backends.base import write_text
 from pkgforge.cli import EXAMPLE
-from pkgforge.engine import build_termux_deb, check_toolchains, generate
+from pkgforge.engine import build_deb, check_toolchains, generate
 from pkgforge.errors import GenerationError
 from pkgforge.manifest import validate_manifest_data
 
@@ -215,7 +215,7 @@ def test_termux_doctor_checks_termux_builder_and_dpkg(monkeypatch):
     assert tools["dpkg-deb"] == "/usr/bin/dpkg-deb"
 
 
-def test_build_termux_deb_uses_native_builder_and_validates_artifact(
+def test_build_deb_uses_native_builder_and_validates_artifact(
     tmp_path, monkeypatch
 ):
     import subprocess
@@ -258,7 +258,7 @@ def test_build_termux_deb_uses_native_builder_and_validates_artifact(
         return SimpleNamespace(returncode=0, stdout="package info\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    artifact = build_termux_deb(manifest_path, tmp_path / "dist")
+    artifact = build_deb(manifest_path, tmp_path / "dist")
     assert artifact.is_file()
     assert calls[0][0] == "/usr/bin/termux-create-package"
     assert calls[1][0] == "/usr/bin/dpkg-deb"
@@ -267,7 +267,7 @@ def test_build_termux_deb_uses_native_builder_and_validates_artifact(
     assert calls[3][1] == "--field"
 
 
-def test_build_termux_deb_rejects_missing_payload(tmp_path):
+def test_build_deb_rejects_missing_payload(tmp_path):
     data = manifest()
     data["TARGETS"]["DEBIAN"]["PROFILE"] = "termux"
     data["TARGETS"]["DEBIAN"]["DATA_FILES"] = [
@@ -276,4 +276,4 @@ def test_build_termux_deb_rejects_missing_payload(tmp_path):
     path = tmp_path / "pkgforge.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(GenerationError, match="does not exist"):
-        build_termux_deb(path, tmp_path / "dist")
+        build_deb(path, tmp_path / "dist")

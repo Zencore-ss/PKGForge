@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -92,3 +93,12 @@ def test_rejects_non_object_versioning():
     data["VERSIONING"] = []
     with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)
+
+
+
+def test_termux_example_manifest_is_valid():
+    root = Path(__file__).resolve().parents[1]
+    manifest_path = root / "examples" / "termux.pkgforge.json"
+    data = load_manifest(manifest_path)
+    assert data["TARGETS"]["DEBIAN"]["PROFILE"] == "termux"
+    assert data["TARGETS"]["DEBIAN"]["DATA_FILES"]

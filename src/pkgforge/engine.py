@@ -156,7 +156,7 @@ def build_termux_deb(
         config["deb_dir"] = str(output)
         config["deb_name"] = artifact.name
         config_path.write_text(
-            json.dumps(config, indent=2, ensure_ascii=False) + "\\n",
+            json.dumps(config, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
 

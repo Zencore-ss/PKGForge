@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -104,10 +106,6 @@ def build_termux_deb(
 
     output = Path(output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    generated = generate(manifest, "debian", output)
-    config_path = next(
-        path for path in generated if path.name == "termux-create-package.json"
-    )
 
     files_dir_value = target.get("FILES_DIR", ".")
     files_root = Path(files_dir_value)
@@ -139,16 +137,21 @@ def build_termux_deb(
     if artifact.exists():
         raise GenerationError(f"refusing to overwrite existing package: {artifact}")
 
-    config = json.loads(config_path.read_text(encoding="utf-8"))
-    config["files_dir"] = str(files_root)
-    config["deb_dir"] = str(output)
-    config["deb_name"] = artifact.name
-    config_path.write_text(
-        json.dumps(config, indent=2, ensure_ascii=False) + "\\n",
-        encoding="utf-8",
-    )
+    with tempfile.TemporaryDirectory(prefix=".pkgforge-build-", dir=output) as workspace:
+        generated = generate(manifest, "debian", Path(workspace))
+        config_path = next(
+            path for path in generated if path.name == "termux-create-package.json"
+        )
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        config["files_dir"] = str(files_root)
+        config["deb_dir"] = str(output)
+        config["deb_name"] = artifact.name
+        config_path.write_text(
+            json.dumps(config, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
 
-    executable = shutil.which("termux-create-package")
+        executable = shutil.which("termux-create-package")
     if executable is None:
         raise GenerationError(
             "termux-create-package was not found on PATH; install the official "

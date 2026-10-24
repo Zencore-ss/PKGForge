@@ -14,7 +14,7 @@
 
 | Backend | Current output | Artifact build |
 |---|---|---|
-| Debian / Termux | Debian control preview and native `termux-create-package` manifest | Termux `.deb` build plus `dpkg-deb --info` inspection; conventional Debian build pending |
+| Debian / Termux | Debian control preview and native `termux-create-package` manifest | Native `.deb` build for Debian and Termux profiles; `dpkg-deb` validates archive, payload listing, and metadata |
 | Arch | `PKGBUILD` starter; commands are user-supplied manifest strings and never executed by pkgForge | Not implemented |
 | AppImage | `AppDir/AppRun` plus scaffold instructions | Not implemented |
 | RPM | `packaging/pkgforge.spec` starter | Not implemented |

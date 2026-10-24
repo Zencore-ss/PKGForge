@@ -29,7 +29,7 @@ pkgforge backends
 pkgforge generate ./example-project/pkgforge.json --backend debian --output ./generated
 ```
 
-Generation writes only to the specified output directory. It does not build a package, install dependencies, modify source files, or run generated recipes. Run `pkgforge doctor` to inspect whether the native packaging tools are present; this check does not execute them.
+Generation writes only to the specified output directory. It does not build a package, install dependencies, modify source files, or run generated recipes. Run `pkgforge doctor` to inspect whether the native packaging tools are present; this check does not execute them. The Debian backend currently builds only its Termux profile, using the official `termux-create-package` utility and `dpkg-deb` for archive inspection. Conventional Debian/Ubuntu native builds are still pending.
 
 ## Canonical manifest
 
@@ -39,7 +39,7 @@ See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.sch
 
 | Backend | Current output | Builds artifact |
 |---|---|---|
-| Debian | Starter `debian/control` | Not implemented |
+| Debian / Termux | Debian control preview and `termux-create-package` manifest; native Termux `.deb` build and `dpkg-deb --info` inspection | Termux profile implemented; conventional Debian build pending |
 | Arch Linux | Starter `PKGBUILD` | Not implemented |
 | RPM | Starter spec file | Not implemented |
 | AppImage | AppDir scaffold and AppRun starter | Not implemented |
@@ -69,7 +69,8 @@ Read [the integration guide](docs/semver-forge-integration.md) before performing
 - `pkgforge validate MANIFEST`: validate metadata.
 - `pkgforge inspect MANIFEST`: print a summary.
 - `pkgforge backends`: list backend capabilities.
-- `pkgforge doctor [--backend NAME]`: check native packaging executables on `PATH` without running them.
+- `pkgforge doctor [--backend NAME] [--profile termux]`: check native packaging executables on `PATH` without running them.
+- `pkgforge build MANIFEST --backend debian --output DIR`: build and inspect a Termux `.deb` when the manifest selects the `termux` profile.
 - `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition scaffolds without executing them.
 - `pkgforge version init [MANIFEST]`: create the SemVer Forge TOML adapter config without overwriting.
 - `pkgforge version COMMAND [ARGS...]`: forward an explicit version operation to SemVer Forge.
@@ -91,3 +92,63 @@ mypy src
 pkgForge currently generates text definitions only. It does not invoke package managers, compilers, generated shell recipes, or downloaders. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
 
 Project licensing has not yet been selected. Do not assume a license until one is explicitly added.
+
+
+## Termux .deb packages
+
+Set `TARGETS.DEBIAN.PROFILE` to `termux`. Termux packages install below
+`/data/data/com.termux/files/usr`; this prefix is enforced by the backend.
+The Termux architecture values accepted by the manifest are `all`, `arm`,
+`i686`, `aarch64`, and `x86_64`.
+
+Package payload files are declared explicitly. Each `DATA_FILES` item maps a
+source path inside `FILES_DIR` to a destination relative to the installation
+prefix. Source paths may not escape `FILES_DIR`, and destination paths may not
+escape the installation prefix.
+
+Example:
+
+```json
+{
+  "TARGETS": {
+    "DEBIAN": {
+      "ENABLED": true,
+      "PROFILE": "termux",
+      "ARCHITECTURE": "all",
+      "FILES_DIR": "package-files",
+      "DEPENDENCY_MAP": [
+        {"DEPENDENCY": "python", "PACKAGE": "python"}
+      ],
+      "DATA_FILES": [
+        {"SOURCE": "bin/my-tool", "DESTINATION": "bin/my-tool"},
+        {"SOURCE": "share/my-tool/config.json", "DESTINATION": "share/my-tool/config.json"}
+      ]
+    }
+  }
+}
+```
+
+Generate definitions without building:
+
+```sh
+pkgforge generate pkgforge.json --backend debian --output ./pkgforge-generated
+```
+
+Check the Termux builder and archive inspector:
+
+```sh
+pkgforge doctor --backend debian --profile termux
+```
+
+Build and inspect the package:
+
+```sh
+pkgforge build pkgforge.json --backend debian --output ./dist
+```
+
+The build command invokes `termux-create-package` directly without a shell,
+uses a bounded timeout, refuses to overwrite an existing package, and then
+runs `dpkg-deb --info` against the resulting archive. It does not install the
+package or modify the active Termux prefix. Install the official
+[termux-create-package](https://github.com/termux/termux-create-package)
+utility separately; it is not installed automatically by pkgForge.

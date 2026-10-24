@@ -34,7 +34,7 @@ Canonical dependency identifiers are not automatically equated with distribution
 - `init` refuses to overwrite the requested manifest.
 - `version init` refuses to overwrite an existing `.semver-forge.toml`.
 - `generate` refuses to overwrite existing generated files.
-- Generators write text definitions only. No package manager, shell, compiler, downloader, or generated recipe is executed.
+- Generation writes text definitions only. The explicit `build` command invokes the selected native package utility; it does not install the resulting package or run generated shell recipes.
 - Review all generated definitions. Valid JSON and successful generation do not prove a package recipe is valid or secure.
 
 

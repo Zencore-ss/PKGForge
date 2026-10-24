@@ -152,60 +152,60 @@ def build_termux_deb(
         )
 
         executable = shutil.which("termux-create-package")
-    if executable is None:
-        raise GenerationError(
-            "termux-create-package was not found on PATH; install the official "
-            "Termux package-building utility before running this command"
-        )
-    try:
-        result = subprocess.run(
-            [executable, str(config_path.resolve())],
-            cwd=manifest_file.parent,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise GenerationError(
-            f"Termux package build exceeded the {timeout}-second timeout"
-        ) from exc
-    except OSError as exc:
-        raise GenerationError(f"could not start termux-create-package: {exc}") from exc
+        if executable is None:
+            raise GenerationError(
+                "termux-create-package was not found on PATH; install the official "
+                "Termux package-building utility before running this command"
+            )
+        try:
+            result = subprocess.run(
+                [executable, str(config_path.resolve())],
+                cwd=manifest_file.parent,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise GenerationError(
+                f"Termux package build exceeded the {timeout}-second timeout"
+            ) from exc
+        except OSError as exc:
+            raise GenerationError(f"could not start termux-create-package: {exc}") from exc
 
-    if result.stdout:
-        print(result.stdout, end="")
-    if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or "no diagnostic output"
-        raise GenerationError(
-            f"termux-create-package failed with exit code {result.returncode}: {detail}"
-        )
-    if not artifact.is_file():
-        raise GenerationError(
-            f"termux-create-package reported success but expected artifact is missing: {artifact}"
-        )
+        if result.stdout:
+            print(result.stdout, end="")
+        if result.returncode != 0:
+            detail = result.stderr.strip() or result.stdout.strip() or "no diagnostic output"
+            raise GenerationError(
+                f"termux-create-package failed with exit code {result.returncode}: {detail}"
+            )
+        if not artifact.is_file():
+            raise GenerationError(
+                f"termux-create-package reported success but expected artifact is missing: {artifact}"
+            )
 
-    dpkg_deb = shutil.which("dpkg-deb")
-    if dpkg_deb is None:
-        raise GenerationError(
-            f"package was created at {artifact}, but dpkg-deb is unavailable for validation"
-        )
-    try:
-        validation = subprocess.run(
-            [dpkg_deb, "--info", str(artifact)],
-            cwd=output,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise GenerationError(
-            f"package was created at {artifact}, but dpkg-deb validation could not run: {exc}"
-        ) from exc
-    if validation.returncode != 0:
-        detail = validation.stderr.strip() or validation.stdout.strip()
-        raise GenerationError(
-            f"package was created but dpkg-deb rejected it: {detail}"
-        )
-    return artifact
+        dpkg_deb = shutil.which("dpkg-deb")
+        if dpkg_deb is None:
+            raise GenerationError(
+                f"package was created at {artifact}, but dpkg-deb is unavailable for validation"
+            )
+        try:
+            validation = subprocess.run(
+                [dpkg_deb, "--info", str(artifact)],
+                cwd=output,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise GenerationError(
+                f"package was created at {artifact}, but dpkg-deb validation could not run: {exc}"
+            ) from exc
+        if validation.returncode != 0:
+            detail = validation.stderr.strip() or validation.stdout.strip()
+            raise GenerationError(
+                f"package was created but dpkg-deb rejected it: {detail}"
+            )
+        return artifact

@@ -45,7 +45,7 @@ See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.sch
 | AppImage | AppDir scaffold and AppRun starter | Not implemented |
 | Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
 
-Generated definitions are scaffolds. They are not yet proof of a native-tool-valid recipe or a successfully built/validated package.
+Generated definitions are scaffolds and are not proof of a successful package build. The Termux profile can now invoke its native builder and inspect the resulting archive with dpkg-deb; conventional Debian builds and artifact-level checks beyond archive inspection remain pending.
 
 ## Semantic versioning
 
@@ -89,7 +89,7 @@ mypy src
 
 ## Security and release status
 
-pkgForge currently generates text definitions only. It does not invoke package managers, compilers, generated shell recipes, or downloaders. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
+Generation commands only write text definitions and do not execute recipes. The explicit Termux build command invokes termux-create-package and dpkg-deb as argument arrays without a shell, uses a timeout, and does not install the package or modify the active Termux prefix. Conventional Debian build execution is not implemented yet. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
 
 Project licensing has not yet been selected. Do not assume a license until one is explicitly added.
 

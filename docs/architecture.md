@@ -14,7 +14,7 @@
 
 | Backend | Current output | Artifact build |
 |---|---|---|
-| Debian | `debian/control` starter; dependency mappings must be explicit | Not implemented |
+| Debian / Termux | Debian control preview and native `termux-create-package` manifest | Termux `.deb` build plus `dpkg-deb --info` inspection; conventional Debian build pending |
 | Arch | `PKGBUILD` starter; commands are user-supplied manifest strings and never executed by pkgForge | Not implemented |
 | AppImage | `AppDir/AppRun` plus scaffold instructions | Not implemented |
 | RPM | `packaging/pkgforge.spec` starter | Not implemented |
@@ -37,4 +37,4 @@ Each backend declares a stable lowercase identifier, description, supported plat
 
 ## Planned extension points
 
-Controlled build/test execution with explicit command allowlists, timeouts, environment policy, output capture, and approval boundaries; native tool capability detection; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends; artifact inspection, checksums, signatures, provenance, and reproducible-build verification. SemVer Forge is connected through a separate companion-process adapter described in `semver-forge-integration.md`.
+Conventional Debian native builds; controlled build/test execution with explicit command allowlists, timeouts, environment policy, output capture, and approval boundaries; native tool capability detection; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends; artifact inspection, checksums, signatures, provenance, and reproducible-build verification. SemVer Forge is connected through a separate companion-process adapter described in `semver-forge-integration.md`.

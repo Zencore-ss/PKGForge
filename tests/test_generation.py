@@ -5,7 +5,7 @@ import pytest
 from pkgforge.backends import get_backends
 from pkgforge.backends.base import write_text
 from pkgforge.cli import EXAMPLE
-from pkgforge.engine import generate
+from pkgforge.engine import build_termux_deb, check_toolchains, generate
 from pkgforge.errors import GenerationError
 from pkgforge.manifest import validate_manifest_data
 
@@ -167,3 +167,101 @@ def test_toolchain_diagnostics_reject_unknown_backend():
 
     with pytest.raises(GenerationError, match="no native toolchain"):
         check_toolchains("unknown")
+
+
+
+def test_termux_backend_generates_native_tool_manifest(tmp_path):
+    data = manifest()
+    target = data["TARGETS"]["DEBIAN"]
+    target["PROFILE"] = "termux"
+    target["ARCHITECTURE"] = "aarch64"
+    target["DATA_FILES"] = [
+        {"SOURCE": "bin/example", "DESTINATION": "bin/example"}
+    ]
+    data = validate_manifest_data(data)
+
+    written = generate(data, "debian", tmp_path)
+    control = (tmp_path / "debian" / "control").read_text(encoding="utf-8")
+    tool_manifest = json.loads(
+        (tmp_path / "debian" / "termux-create-package.json").read_text(encoding="utf-8")
+    )
+    assert written[0] == tmp_path / "debian" / "control"
+    assert "Architecture: aarch64\n" in control
+    assert tool_manifest["installation_prefix"] == "/data/data/com.termux/files/usr"
+    assert tool_manifest["control"]["Package"] == "exampleapp"
+    assert tool_manifest["data_files"]["bin/example"]["source"] == "bin/example"
+
+
+def test_termux_backend_rejects_unsafe_payload_destination(tmp_path):
+    data = manifest()
+    data["TARGETS"]["DEBIAN"]["PROFILE"] = "termux"
+    data["TARGETS"]["DEBIAN"]["DATA_FILES"] = [
+        {"SOURCE": "example", "DESTINATION": "../outside"}
+    ]
+    with pytest.raises(GenerationError, match="safe relative path"):
+        generate(validate_manifest_data(data), "debian", tmp_path)
+
+
+def test_termux_doctor_checks_termux_builder_and_dpkg(monkeypatch):
+    monkeypatch.setattr(
+        "pkgforge.engine.shutil.which",
+        lambda command: f"/usr/bin/{command}" if command == "dpkg-deb" else None,
+    )
+    report = check_toolchains("debian", "termux")
+    assert report["AVAILABLE"] is False
+    tools = report["BACKENDS"]["debian:termux"]["TOOLS"]
+    assert tools["termux-create-package"] is None
+    assert tools["dpkg-deb"] == "/usr/bin/dpkg-deb"
+
+
+def test_build_termux_deb_uses_native_builder_and_validates_artifact(
+    tmp_path, monkeypatch
+):
+    import subprocess
+    from types import SimpleNamespace
+
+    project = tmp_path / "project"
+    payload = project / "payload" / "bin"
+    payload.mkdir(parents=True)
+    (payload / "example").write_text("#!/usr/bin/env python\\n", encoding="utf-8")
+    data = manifest()
+    data["TARGETS"]["DEBIAN"]["PROFILE"] = "termux"
+    data["TARGETS"]["DEBIAN"]["ARCHITECTURE"] = "all"
+    data["TARGETS"]["DEBIAN"]["FILES_DIR"] = "payload"
+    data["TARGETS"]["DEBIAN"]["DATA_FILES"] = [
+        {"SOURCE": "bin/example", "DESTINATION": "bin/example"}
+    ]
+    manifest_path = project / "pkgforge.json"
+    manifest_path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(
+        "pkgforge.engine.shutil.which",
+        lambda command: f"/usr/bin/{command}",
+    )
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[0] == "/usr/bin/termux-create-package":
+            config = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+            artifact = Path(config["deb_dir"]) / config["deb_name"]
+            artifact.write_bytes(b"fake-deb")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    artifact = build_termux_deb(manifest_path, tmp_path / "dist")
+    assert artifact.is_file()
+    assert calls[0][0] == "/usr/bin/termux-create-package"
+    assert calls[1][0] == "/usr/bin/dpkg-deb"
+    assert calls[1][1] == "--info"
+
+
+def test_build_termux_deb_rejects_missing_payload(tmp_path):
+    data = manifest()
+    data["TARGETS"]["DEBIAN"]["PROFILE"] = "termux"
+    data["TARGETS"]["DEBIAN"]["DATA_FILES"] = [
+        {"SOURCE": "missing", "DESTINATION": "bin/missing"}
+    ]
+    path = tmp_path / "pkgforge.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(GenerationError, match="does not exist"):
+        build_termux_deb(path, tmp_path / "dist")

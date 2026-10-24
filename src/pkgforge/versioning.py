@@ -172,7 +172,7 @@ def render_semver_config(
         label = f"VERSIONING.SYNC_TARGETS[{index}]"
         if not isinstance(target, dict) or set(target) - {"TYPE", "FILE", "KEY"}:
             raise PkgForgeError(f"{label} must contain only TYPE, FILE, and optional KEY")
-        target_type, target_file, target_key = target.get("TYPE"), target.get("FILE"), target.get("KEY")
+        target_type, target_file, target_key = target.get("TYPE"), target.get("FILE"), target.get("KEY")  # noqa: E501
         if target_type not in {"text", "json", "shell", "debian"}:
             raise PkgForgeError(f"{label}.TYPE must be text, json, shell, or debian")
         if not isinstance(target_file, str) or not target_file.strip():
@@ -185,8 +185,8 @@ def render_semver_config(
             raise PkgForgeError(f"{label}.FILE duplicates another synchronization target")
         seen_target_files.add(normalized_file)
         if target_type in {"json", "shell"}:
-            if not isinstance(target_key, str) or not target_key.strip() or any(not part for part in target_key.split(".")):
-                raise PkgForgeError(f"{label}.KEY is required and must be valid for {target_type} targets")
+            if not isinstance(target_key, str) or not target_key.strip() or any(not part for part in target_key.split(".")):  # noqa: E501
+                raise PkgForgeError(f"{label}.KEY is required and must be valid for {target_type} targets")  # noqa: E501
         elif target_key is not None:
             raise PkgForgeError(f"{label}.KEY is not used by {target_type} targets")
         fields = [f"type = {_toml_string(target_type)}", f"file = {_toml_string(normalized_file)}"]

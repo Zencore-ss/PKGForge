@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .engine import check_toolchains, generate, list_backends
+from .engine import build_termux_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
 from .versioning import (
@@ -109,6 +109,16 @@ def _parser() -> argparse.ArgumentParser:
         "doctor", help="check native packaging tools without executing them"
     )
     doctor.add_argument("--backend", choices=("debian", "arch", "rpm", "appimage"))
+    doctor.add_argument("--profile", choices=("termux",))
+
+    build = sub.add_parser(
+        "build",
+        help="build and inspect a native package using a supported package tool",
+    )
+    build.add_argument("manifest", type=Path)
+    build.add_argument("--backend", required=True, choices=("debian",))
+    build.add_argument("--output", required=True, type=Path)
+    build.add_argument("--timeout", type=int, default=1800)
 
     gen = sub.add_parser(
         "generate",
@@ -169,9 +179,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "doctor":
-            report = check_toolchains(args.backend)
+            report = check_toolchains(args.backend, args.profile)
             print(json.dumps(report, indent=2))
             return 0 if report["AVAILABLE"] else 1
+
+        if args.command == "build":
+            artifact = build_termux_deb(args.manifest, args.output, args.timeout)
+            print(f"Built and inspected package: {artifact}")
+            return 0
 
         if args.command == "generate":
             data = load_manifest(args.manifest)

@@ -250,12 +250,12 @@ def test_build_termux_deb_uses_native_builder_and_validates_artifact(
         if args[1] == "--contents":
             return SimpleNamespace(
                 returncode=0,
-                stdout="./data/data/com.termux/files/usr/bin/example\\n",
+                stdout="./data/data/com.termux/files/usr/bin/example\n",
                 stderr="",
             )
         if args[1] == "--field":
-            return SimpleNamespace(returncode=0, stdout="exampleapp\\n1.0.0\\nall\\n", stderr="")
-        return SimpleNamespace(returncode=0, stdout="package info\\n", stderr="")
+            return SimpleNamespace(returncode=0, stdout="exampleapp\n1.0.0\nall\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="package info\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     artifact = build_termux_deb(manifest_path, tmp_path / "dist")

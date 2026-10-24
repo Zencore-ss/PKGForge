@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .engine import build_termux_deb, check_toolchains, generate, list_backends
+from .engine import build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
 from .versioning import (
@@ -109,11 +109,11 @@ def _parser() -> argparse.ArgumentParser:
         "doctor", help="check native packaging tools without executing them"
     )
     doctor.add_argument("--backend", choices=("debian", "arch", "rpm", "appimage"))
-    doctor.add_argument("--profile", choices=("termux",))
+    doctor.add_argument("--profile", choices=("debian", "termux"))
 
     build = sub.add_parser(
         "build",
-        help="build and inspect a native package using a supported package tool",
+        help="build and inspect a Debian-family .deb package",
     )
     build.add_argument("manifest", type=Path)
     build.add_argument("--backend", required=True, choices=("debian",))
@@ -184,7 +184,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0 if report["AVAILABLE"] else 1
 
         if args.command == "build":
-            artifact = build_termux_deb(args.manifest, args.output, args.timeout)
+            artifact = build_deb(args.manifest, args.output, args.timeout)
             print(f"Built and inspected package: {artifact}")
             return 0
 

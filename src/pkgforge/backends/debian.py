@@ -92,7 +92,7 @@ class DebianBackend(Backend):
         )
         if not isinstance(prefix, str) or not prefix.startswith("/") or prefix.endswith("/"):
             raise GenerationError(
-                "TARGETS.DEBIAN.INSTALLATION_PREFIX must be an absolute path without a trailing slash"
+                "TARGETS.DEBIAN.INSTALLATION_PREFIX must be an absolute path without a trailing slash"  # noqa: E501
             )
         if profile == "termux" and prefix != TERMUX_PREFIX:
             raise GenerationError(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,8 @@ from .backends import get_backends
 from .errors import GenerationError
 
 NATIVE_TOOLCHAINS: dict[str, tuple[str, ...]] = {
-    "debian": ("dpkg-deb", "dpkg-buildpackage"),
+    "debian": ("dpkg-deb",),
+    "termux": ("termux-create-package", "dpkg-deb"),
     "arch": ("makepkg",),
     "rpm": ("rpmbuild",),
     "appimage": ("appimagetool",),
@@ -76,3 +78,131 @@ def generate(manifest: dict[str, Any], backend_name: str, output_dir: str | Path
     if target.get("ENABLED", True) is not True:
         raise GenerationError(f"backend {backend_name!r} is disabled in the manifest")
     return backends[backend_name].generate(manifest, output)
+
+
+
+def build_termux_deb(
+    manifest_path: str | Path,
+    output_dir: str | Path,
+    timeout: int = 1800,
+) -> Path:
+    """Build and inspect a Termux .deb using termux-create-package and dpkg-deb."""
+    from .manifest import load_manifest
+
+    manifest_file = Path(manifest_path).resolve()
+    if not manifest_file.is_file():
+        raise GenerationError(f"manifest does not exist: {manifest_file}")
+    if timeout < 1:
+        raise GenerationError("build timeout must be a positive number of seconds")
+
+    manifest = load_manifest(manifest_file)
+    target = manifest["TARGETS"].get("DEBIAN", {})
+    if target.get("PROFILE", "debian") != "termux":
+        raise GenerationError(
+            "this build command currently supports TARGETS.DEBIAN.PROFILE='termux' only"
+        )
+
+    output = Path(output_dir).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    generated = generate(manifest, "debian", output)
+    config_path = next(
+        path for path in generated if path.name == "termux-create-package.json"
+    )
+
+    files_dir_value = target.get("FILES_DIR", ".")
+    files_root = Path(files_dir_value)
+    if not files_root.is_absolute():
+        files_root = manifest_file.parent / files_root
+    files_root = files_root.resolve()
+    if not files_root.is_dir():
+        raise GenerationError(f"package FILES_DIR does not exist or is not a directory: {files_root}")
+
+    for index, item in enumerate(target.get("DATA_FILES", [])):
+        source = (files_root / item["SOURCE"]).resolve()
+        if files_root != source and files_root not in source.parents:
+            raise GenerationError(
+                f"DATA_FILES[{index}].SOURCE resolves outside FILES_DIR: {item['SOURCE']!r}"
+            )
+        if not source.exists():
+            raise GenerationError(f"package payload source does not exist: {source}")
+
+    package = target.get("PACKAGE_NAME")
+    if package is None:
+        import re
+
+        package = re.sub(
+            r"[^a-z0-9+.-]+", "-", manifest["PROJECT"]["NAME"].lower()
+        ).strip("-+.")
+    version = manifest["PROJECT"]["VERSION"]
+    architecture = target.get("ARCHITECTURE", "all")
+    artifact = output / f"{package}_{version}_{architecture}.deb"
+    if artifact.exists():
+        raise GenerationError(f"refusing to overwrite existing package: {artifact}")
+
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["files_dir"] = str(files_root)
+    config["deb_dir"] = str(output)
+    config["deb_name"] = artifact.name
+    config_path.write_text(
+        json.dumps(config, indent=2, ensure_ascii=False) + "\\n",
+        encoding="utf-8",
+    )
+
+    executable = shutil.which("termux-create-package")
+    if executable is None:
+        raise GenerationError(
+            "termux-create-package was not found on PATH; install the official "
+            "Termux package-building utility before running this command"
+        )
+    try:
+        result = subprocess.run(
+            [executable, str(config_path.resolve())],
+            cwd=manifest_file.parent,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise GenerationError(
+            f"Termux package build exceeded the {timeout}-second timeout"
+        ) from exc
+    except OSError as exc:
+        raise GenerationError(f"could not start termux-create-package: {exc}") from exc
+
+    if result.stdout:
+        print(result.stdout, end="")
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip() or "no diagnostic output"
+        raise GenerationError(
+            f"termux-create-package failed with exit code {result.returncode}: {detail}"
+        )
+    if not artifact.is_file():
+        raise GenerationError(
+            f"termux-create-package reported success but expected artifact is missing: {artifact}"
+        )
+
+    dpkg_deb = shutil.which("dpkg-deb")
+    if dpkg_deb is None:
+        raise GenerationError(
+            f"package was created at {artifact}, but dpkg-deb is unavailable for validation"
+        )
+    try:
+        validation = subprocess.run(
+            [dpkg_deb, "--info", str(artifact)],
+            cwd=output,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GenerationError(
+            f"package was created at {artifact}, but dpkg-deb validation could not run: {exc}"
+        ) from exc
+    if validation.returncode != 0:
+        detail = validation.stderr.strip() or validation.stdout.strip()
+        raise GenerationError(
+            f"package was created but dpkg-deb rejected it: {detail}"
+        )
+    return artifact

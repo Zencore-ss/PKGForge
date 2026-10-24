@@ -41,7 +41,7 @@ Canonical dependency identifiers are not automatically equated with distribution
 ## Debian and Termux target fields
 
 The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or
-`termux`. The current native build implementation is Termux-only.
+`termux`. Both profiles can be built through the official `termux-create-package` utility; the selected profile controls the installation prefix.
 
 - `PROFILE`: `termux` or `debian`; defaults to `debian`.
 - `PACKAGE_NAME`: optional explicit native package name.

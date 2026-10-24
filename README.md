@@ -140,11 +140,15 @@ Check the Termux builder and archive inspector:
 pkgforge doctor --backend debian --profile termux
 ```
 
-Build and inspect the package:
+Build and inspect the included sample package:
 
 ```sh
-pkgforge build pkgforge.json --backend debian --output ./dist
+pkgforge build examples/termux.pkgforge.json --backend debian --output ./dist
 ```
+
+The sample manifest maps a documentation payload from
+`examples/termux-package-files` into the Termux prefix. It is architecture
+independent and does not require runtime dependencies.
 
 The build command invokes `termux-create-package` directly without a shell,
 uses a bounded timeout, refuses to overwrite an existing package, and then

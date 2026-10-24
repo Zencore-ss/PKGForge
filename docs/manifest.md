@@ -36,3 +36,26 @@ Canonical dependency identifiers are not automatically equated with distribution
 - `generate` refuses to overwrite existing generated files.
 - Generators write text definitions only. No package manager, shell, compiler, downloader, or generated recipe is executed.
 - Review all generated definitions. Valid JSON and successful generation do not prove a package recipe is valid or secure.
+
+
+## Debian and Termux target fields
+
+The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or
+`termux`. The current native build implementation is Termux-only.
+
+- `PROFILE`: `termux` or `debian`; defaults to `debian`.
+- `PACKAGE_NAME`: optional explicit native package name.
+- `ARCHITECTURE`: package architecture. Termux accepts `all`, `arm`,
+  `i686`, `aarch64`, or `x86_64`.
+- `INSTALLATION_PREFIX`: defaults to `/data/data/com.termux/files/usr`
+  for Termux and `/usr` for Debian. Termux's prefix cannot be overridden.
+- `FILES_DIR`: root directory for payload source paths; defaults to the
+  directory containing the manifest when building.
+- `DATA_FILES`: array of `SOURCE` and `DESTINATION` mappings, with optional
+  `FIX_PERMISSIONS`. Sources must stay inside `FILES_DIR`; destinations are
+  relative to the installation prefix and cannot contain traversal segments.
+- `PRIORITY`: Debian package priority, defaulting to `optional`.
+
+Runtime dependency identifiers still require explicit mappings through
+`DEPENDENCY_MAP`. The mapped values must be package names from the target
+repository, not Python import names or guessed package names.

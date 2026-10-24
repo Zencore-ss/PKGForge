@@ -246,7 +246,16 @@ def test_build_termux_deb_uses_native_builder_and_validates_artifact(
             config = json.loads(Path(args[1]).read_text(encoding="utf-8"))
             artifact = Path(config["deb_dir"]) / config["deb_name"]
             artifact.write_bytes(b"fake-deb")
-        return SimpleNamespace(returncode=0, stdout="", stderr="")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if args[1] == "--contents":
+            return SimpleNamespace(
+                returncode=0,
+                stdout="./data/data/com.termux/files/usr/bin/example\\n",
+                stderr="",
+            )
+        if args[1] == "--field":
+            return SimpleNamespace(returncode=0, stdout="exampleapp\\n1.0.0\\nall\\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout="package info\\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     artifact = build_termux_deb(manifest_path, tmp_path / "dist")
@@ -254,6 +263,8 @@ def test_build_termux_deb_uses_native_builder_and_validates_artifact(
     assert calls[0][0] == "/usr/bin/termux-create-package"
     assert calls[1][0] == "/usr/bin/dpkg-deb"
     assert calls[1][1] == "--info"
+    assert calls[2][1] == "--contents"
+    assert calls[3][1] == "--field"
 
 
 def test_build_termux_deb_rejects_missing_payload(tmp_path):

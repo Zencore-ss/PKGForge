@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator, FormatChecker, SchemaError
 from .errors import ManifestError
 
 KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
+SEMVER_PATTERN = re.compile(r"^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?([+][0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?$")
 SUPPORTED_SCHEMA_VERSION = 1
 REQUIRED_TOP_LEVEL = {
     "SCHEMA_VERSION",
@@ -112,6 +113,8 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
     for field in ("NAME", "VERSION", "DESCRIPTION", "LICENSE"):
         if not project[field].strip():
             raise _fail(f"PROJECT.{field} must not be blank", source)
+    if not SEMVER_PATTERN.fullmatch(project["VERSION"]):
+        raise _fail("PROJECT.VERSION must be valid SemVer (MAJOR.MINOR.PATCH with optional prerelease/build metadata)", source)
 
     build = data["BUILD"]
     for field in ("LANGUAGE", "SYSTEM"):
@@ -137,8 +140,35 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
         if "ENABLED" in target and type(target["ENABLED"]) is not bool:
             raise _fail(f"TARGETS.{name}.ENABLED must be a boolean", source)
 
-    if "VERSIONING" in data and not isinstance(data["VERSIONING"], dict):
-        raise _fail("VERSIONING must be a JSON object", source)
+    if "VERSIONING" in data:
+        versioning = data["VERSIONING"]
+        if not isinstance(versioning, dict):
+            raise _fail("VERSIONING must be a JSON object", source)
+        sync_targets = versioning.get("SYNC_TARGETS", [])
+        if not isinstance(sync_targets, list):
+            raise _fail("VERSIONING.SYNC_TARGETS must be an array", source)
+        seen_files: set[str] = set()
+        for index, target in enumerate(sync_targets):
+            location = f"VERSIONING.SYNC_TARGETS[{index}]"
+            if not isinstance(target, dict) or set(target) - {"TYPE", "FILE", "KEY"}:
+                raise _fail(f"{location} must contain only TYPE, FILE, and optional KEY", source)
+            target_type, target_file, target_key = target.get("TYPE"), target.get("FILE"), target.get("KEY")
+            if target_type not in {"text", "json", "shell", "debian"}:
+                raise _fail(f"{location}.TYPE must be text, json, shell, or debian", source)
+            if not isinstance(target_file, str) or not target_file.strip():
+                raise _fail(f"{location}.FILE must be a non-empty relative path", source)
+            target_path = Path(target_file)
+            if target_path.is_absolute() or ".." in target_path.parts:
+                raise _fail(f"{location}.FILE must not be absolute or escape the project root", source)
+            normalized = target_path.as_posix()
+            if normalized in seen_files:
+                raise _fail(f"{location}.FILE duplicates another synchronization target", source)
+            seen_files.add(normalized)
+            if target_type in {"json", "shell"}:
+                if not isinstance(target_key, str) or not target_key.strip() or any(not part for part in target_key.split(".")):
+                    raise _fail(f"{location}.KEY is required and must be valid for {target_type} targets", source)
+            elif target_key is not None:
+                raise _fail(f"{location}.KEY is not used by {target_type} targets", source)
     if "METADATA" in data and not isinstance(data["METADATA"], dict):
         raise _fail("METADATA must be a JSON object", source)
 

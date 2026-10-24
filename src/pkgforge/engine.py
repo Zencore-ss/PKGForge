@@ -227,7 +227,7 @@ def build_termux_deb(
                     f"could not run: {exc}"
                 ) from exc
             if validation.returncode != 0:
-                detail = validation.stderr.strip() or validation.stdout.strip()
+                detail = (validation.stderr or "").strip() or (validation.stdout or "").strip()
                 raise GenerationError(
                     f"package was created but dpkg-deb rejected it: {detail}"
                 )

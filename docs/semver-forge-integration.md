@@ -12,7 +12,26 @@ initial = "1.0.0"
 source = { type = "json", file = "pkgforge.json", key = "PROJECT.VERSION" }
 ```
 
-The TOML file is a generated adapter configuration for the companion tool, not a second canonical project manifest. Configure release policies in the manifest's `VERSIONING` section, then generate the companion configuration.
+The TOML file is a generated adapter configuration for the companion tool, not a second canonical project manifest. Configure release policies and optional synchronization targets in the manifest's `VERSIONING` section, then generate the companion configuration.
+
+### Optional synchronization targets
+
+`PROJECT.VERSION` is always the canonical source. Declare additional existing files to synchronize:
+
+```json
+"VERSIONING": {
+  "SYNC_TARGETS": [
+    {"TYPE": "text", "FILE": "VERSION"},
+    {"TYPE": "json", "FILE": "package.json", "KEY": "version"},
+    {"TYPE": "shell", "FILE": "scripts/version.sh", "KEY": "VERSION"},
+    {"TYPE": "debian", "FILE": "debian/control"}
+  ]
+}
+```
+
+Writable types are `text`, `json`, `shell`, and `debian`. JSON uses a dotted object key; shell uses the exact variable name. TOML is read-only and YAML writing is unsupported by SemVer Forge, so pkgForge rejects both. Paths must be relative to the project root and may not escape it. Every target must already exist when synchronization runs. Do not list `pkgforge.json`: it is already the canonical source.
+
+The generated `.semver-forge.toml` receives these targets. Review or remove an existing config before regenerating; `pkgforge version init` intentionally refuses to overwrite it.
 
 ## Setup
 
@@ -50,7 +69,8 @@ Ordinary metadata validation and packaging generation do not invoke SemVer Forge
 
 ## Current boundary
 
-- The source of truth is the validated JSON manifest.
+- The source of truth is `pkgforge.json` → `PROJECT.VERSION`, validated as SemVer.
+- Optional external synchronization files are declared in `VERSIONING.SYNC_TARGETS`.
 - pkgForge generates `.semver-forge.toml` once without overwriting existing files.
 - SemVer Forge remains an independent companion process.
 - Its MIT license remains with its original archive; no SemVer Forge source is copied into pkgForge.

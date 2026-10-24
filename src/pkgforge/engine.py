@@ -122,7 +122,7 @@ def build_deb(
         files_root = manifest_file.parent / files_root
     files_root = files_root.resolve()
     if not files_root.is_dir():
-        raise GenerationError(f"package FILES_DIR does not exist or is not a directory: {files_root}")
+        raise GenerationError(f"package FILES_DIR does not exist or is not a directory: {files_root}")  # noqa: E501
 
     data_files = target.get("DATA_FILES", [])
     if not data_files:
@@ -196,7 +196,7 @@ def build_deb(
             )
         if not artifact.is_file():
             raise GenerationError(
-                f"termux-create-package reported success but expected artifact is missing: {artifact}"
+                f"termux-create-package reported success but expected artifact is missing: {artifact}"  # noqa: E501
             )
 
         dpkg_deb = shutil.which("dpkg-deb")

@@ -14,7 +14,6 @@ from .errors import GenerationError
 
 NATIVE_TOOLCHAINS: dict[str, tuple[str, ...]] = {
     "debian": ("dpkg-deb",),
-    "termux": ("termux-create-package", "dpkg-deb"),
     "arch": ("makepkg",),
     "rpm": ("rpmbuild",),
     "appimage": ("appimagetool",),
@@ -34,16 +33,26 @@ def list_backends() -> list[dict[str, Any]]:
     ]
 
 
-def check_toolchains(backend_name: str | None = None) -> dict[str, Any]:
+def check_toolchains(
+    backend_name: str | None = None, profile: str | None = None
+) -> dict[str, Any]:
     """Report native packaging executables available on PATH without executing them."""
     toolchains = NATIVE_TOOLCHAINS
+    if profile is not None and (backend_name != "debian" or profile != "termux"):
+        raise GenerationError("only the Debian backend supports the 'termux' doctor profile")
     if backend_name is not None:
         if backend_name not in toolchains:
             raise GenerationError(
                 f"no native toolchain is registered for {backend_name!r}; "
                 f"supported backends: {', '.join(sorted(toolchains))}"
             )
-        toolchains = {backend_name: toolchains[backend_name]}
+        commands = (
+            ("termux-create-package", "dpkg-deb")
+            if profile == "termux"
+            else toolchains[backend_name]
+        )
+        key = f"{backend_name}:{profile}" if profile else backend_name
+        toolchains = {key: commands}
 
     results: dict[str, Any] = {}
     for name, commands in toolchains.items():

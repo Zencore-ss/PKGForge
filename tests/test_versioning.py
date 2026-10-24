@@ -80,3 +80,31 @@ def test_version_cli_preserves_downstream_flags():
     args = _parser().parse_args(["version", "release", "--dry-run"])
     assert args.operation == "release"
     assert args.operation_args == ["--dry-run"]
+
+
+def test_config_renders_manifest_sync_targets():
+    manifest = json.loads(json.dumps(EXAMPLE))
+    manifest["VERSIONING"]["SYNC_TARGETS"] = [
+        {"TYPE": "text", "FILE": "VERSION"},
+        {"TYPE": "json", "FILE": "metadata.json", "KEY": "project.version"},
+        {"TYPE": "debian", "FILE": "debian/control"},
+    ]
+    config = tomllib.loads(render_semver_config(manifest, "pkgforge.json"))
+    assert config["sync"]["targets"] == [
+        {"type": "text", "file": "VERSION"},
+        {"type": "json", "file": "metadata.json", "key": "project.version"},
+        {"type": "debian", "file": "debian/control"},
+    ]
+
+
+@pytest.mark.parametrize("target", [
+    {"TYPE": "yaml", "FILE": "version.yml"},
+    {"TYPE": "text", "FILE": "../VERSION"},
+    {"TYPE": "json", "FILE": "metadata.json"},
+    {"TYPE": "text", "FILE": "/tmp/VERSION"},
+])
+def test_rejects_unsafe_or_unsupported_sync_targets(target):
+    manifest = json.loads(json.dumps(EXAMPLE))
+    manifest["VERSIONING"]["SYNC_TARGETS"] = [target]
+    with pytest.raises(PkgForgeError):
+        render_semver_config(manifest, "pkgforge.json")

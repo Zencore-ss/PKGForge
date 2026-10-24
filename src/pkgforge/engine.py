@@ -233,13 +233,13 @@ def build_deb(
             validation_results.append(validation)
 
         expected_fields = [package, version, architecture]
-        actual_fields = validation_results[2].stdout.splitlines()
+        actual_fields = (validation_results[2].stdout or '').splitlines()
         if actual_fields != expected_fields:
             raise GenerationError(
                 "package metadata does not match the manifest: "
                 f"expected {expected_fields!r}, got {actual_fields!r}"
             )
-        contents = validation_results[1].stdout
+        contents = validation_results[1].stdout or ''
         missing_payload = [
             item["DESTINATION"]
             for item in data_files

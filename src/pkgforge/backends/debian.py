@@ -28,6 +28,7 @@ def _validate_relative_destination(value: str, index: int) -> str:
     path = PurePosixPath(value)
     if (
         not value
+        or not path.parts
         or path.is_absolute()
         or any(part in {"", ".", ".."} for part in path.parts)
         or "\\" in value

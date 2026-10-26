@@ -254,7 +254,11 @@ def test_build_deb_uses_native_builder_and_validates_artifact(
                 stderr="",
             )
         if args[1] == "--field":
-            return SimpleNamespace(returncode=0, stdout="Package: exampleapp\nVersion: 1.0.0\nArchitecture: all\n", stderr="")
+            return SimpleNamespace(
+                returncode=0,
+                stdout="Package: exampleapp\nVersion: 1.0.0\nArchitecture: all\n",
+                stderr="",
+            )
         return SimpleNamespace(returncode=0, stdout="package info\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)

@@ -18,6 +18,7 @@ This changelog records changes to the pkgForge project itself. Versions of packa
 
 ### Added
 - Add focused tests for conventional Debian build staging, native tool invocation, toolchain detection, and artifact collision refusal.
+- Add a real `dpkg-deb` package-build and archive-inspection integration test for CI.
 
 ### Documentation
 - Clarify the independent responsibilities of packaging and version-management engines.

@@ -54,7 +54,11 @@ def test_debian_profile_builds_with_dpkg_deb_not_termux_tool(tmp_path, monkeypat
             )
         if args[1] == "--field":
             return SimpleNamespace(
-                returncode=0, stdout="Package: exampleapp\nVersion: 1.0.0\nArchitecture: all\n", stderr=""
+                returncode=0,
+                stdout=(
+                    "Package: exampleapp\nVersion: 1.0.0\nArchitecture: all\n"
+                ),
+                stderr="",
             )
         return SimpleNamespace(returncode=0, stdout="valid archive\n", stderr="")
 

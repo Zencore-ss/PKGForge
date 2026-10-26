@@ -197,7 +197,10 @@ def _copy_payload(
         if not source.exists():
             raise GenerationError(f"package payload source does not exist: {source}")
         if not (source.is_file() or source.is_dir()):
-            raise GenerationError(f"package payload source is not a regular file or directory: {source}")
+            raise GenerationError(
+                "package payload source is not a regular file or directory: "
+                f"{source}"
+            )
 
         destination = PurePosixPath(item["DESTINATION"])
         if (
@@ -257,7 +260,10 @@ def build_deb(
         files_root = manifest_file.parent / files_root
     files_root = files_root.resolve()
     if not files_root.is_dir():
-        raise GenerationError(f"package FILES_DIR does not exist or is not a directory: {files_root}")
+        raise GenerationError(
+            "package FILES_DIR does not exist or is not a directory: "
+            f"{files_root}"
+        )
 
     data_files = target.get("DATA_FILES", [])
     if not data_files:
@@ -347,7 +353,8 @@ def build_deb(
         )
         if not artifact.is_file():
             raise GenerationError(
-                f"termux-create-package reported success but expected artifact is missing: {artifact}"
+                "termux-create-package reported success but expected artifact is "
+                f"missing: {artifact}"
             )
         _validate_deb(
             artifact,

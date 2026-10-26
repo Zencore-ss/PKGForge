@@ -88,9 +88,9 @@ def test_rejects_duplicate_json_keys(tmp_path):
         load_manifest(path)
 
 
-def test_rejects_non_object_versioning():
+def test_rejects_legacy_versioning_section():
     data = clone_example()
-    data["VERSIONING"] = []
+    data["VERSIONING"] = {"STRATEGY": "semantic_versioning"}
     with pytest.raises(ManifestError, match="schema violation"):
         validate_manifest_data(data)
 

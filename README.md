@@ -41,7 +41,7 @@ See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.sch
 | AppImage | AppDir and AppRun scaffold | Not implemented |
 | Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
 
-The Debian and Termux profiles use different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. Native integration still needs testing on representative Debian and Termux environments; mocked tests do not prove compatibility with every toolchain version.
+The Debian and Termux profiles use different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Broader Debian release coverage and a real Termux environment build still need verification. Mocked Termux subprocess tests validate orchestration, not compatibility with every Termux toolchain version.
 
 ## Commands
 

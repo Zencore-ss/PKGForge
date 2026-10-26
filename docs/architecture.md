@@ -20,7 +20,7 @@
 | AppImage | `AppDir/AppRun` plus scaffold instructions | Not implemented |
 | RPM | `packaging/pkgforge.spec` starter | Not implemented |
 
-Native integration still requires verification on representative target distributions. Mocked subprocess tests validate orchestration, not compatibility with every native toolchain version.
+The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Broader Debian release coverage and a real Termux environment build remain unverified. Mocked Termux subprocess tests validate orchestration, not compatibility with every native toolchain version.
 
 ## Backend contract
 

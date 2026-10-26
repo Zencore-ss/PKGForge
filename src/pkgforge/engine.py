@@ -165,7 +165,20 @@ def _validate_deb(
     )
     del info  # Successful --info is itself a required archive integrity check.
 
-    actual = tuple(fields.stdout.splitlines())
+    parsed_fields: dict[str, str] = {}
+    for line in fields.stdout.splitlines():
+        field_name, separator, field_value = line.partition(":")
+        if not separator:
+            raise GenerationError(
+                f"dpkg-deb returned an unrecognized metadata line: {line!r}"
+            )
+        parsed_fields[field_name.strip()] = field_value.strip()
+
+    actual = (
+        parsed_fields.get("Package"),
+        parsed_fields.get("Version"),
+        parsed_fields.get("Architecture"),
+    )
     if actual != expected:
         raise GenerationError(
             f"package metadata does not match the manifest: expected {expected!r}, got {actual!r}"

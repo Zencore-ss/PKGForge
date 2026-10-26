@@ -179,6 +179,10 @@ class DebianBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.DEBIAN.DATA_FILES[{index}].SOURCE must stay inside FILES_DIR"
                 )
+            if not isinstance(destination, str) or not destination.strip():
+                raise GenerationError(
+                    f"TARGETS.DEBIAN.DATA_FILES[{index}].DESTINATION must be a non-empty path"
+                )
             destination = _validate_relative_destination(destination, index)
             if destination in data_files:
                 raise GenerationError(f"duplicate package destination: {destination}")

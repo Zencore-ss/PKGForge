@@ -53,7 +53,11 @@ def test_debian_profile_builds_and_inspects_real_deb(tmp_path):
         capture_output=True,
         text=True,
     ).stdout.splitlines()
-    assert fields == ["exampleapp", "1.0.0", "all"]
+    assert fields == [
+        "Package: exampleapp",
+        "Version: 1.0.0",
+        "Architecture: all",
+    ]
 
     contents = subprocess.run(
         ["dpkg-deb", "--contents", str(artifact)],

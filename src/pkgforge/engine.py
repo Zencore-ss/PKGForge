@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .backends import get_backends
 from .errors import GenerationError
 
 NATIVE_TOOLCHAINS: dict[str, tuple[str, ...]] = {
-    "debian": ("termux-create-package", "dpkg-deb"),
+    "debian": ("dpkg-deb",),
+    "termux": ("termux-create-package", "dpkg-deb"),
     "arch": ("makepkg",),
     "rpm": ("rpmbuild",),
     "appimage": ("appimagetool",),
@@ -21,6 +23,7 @@ NATIVE_TOOLCHAINS: dict[str, tuple[str, ...]] = {
 
 
 def list_backends() -> list[dict[str, Any]]:
+    """Return backend capabilities without implying that scaffolds are buildable."""
     return [
         {
             "NAME": backend.name,
@@ -28,7 +31,7 @@ def list_backends() -> list[dict[str, Any]]:
             "SUPPORTED_PLATFORMS": list(backend.supported_platforms),
             "GENERATED_FILES": list(backend.generated_files),
             "BUILD_SUPPORTED": backend.name == "debian",
-            "BUILD_PROFILES": ["termux"] if backend.name == "debian" else [],
+            "BUILD_PROFILES": ["debian", "termux"] if backend.name == "debian" else [],
         }
         for backend in get_backends().values()
     ]
@@ -38,22 +41,32 @@ def check_toolchains(
     backend_name: str | None = None, profile: str | None = None
 ) -> dict[str, Any]:
     """Report native packaging executables available on PATH without executing them."""
-    toolchains = NATIVE_TOOLCHAINS
     if profile is not None and (
         backend_name != "debian" or profile not in {"debian", "termux"}
     ):
         raise GenerationError(
             "the Debian backend supports only the 'debian' and 'termux' profiles"
         )
-    if backend_name is not None:
-        if backend_name not in toolchains:
+
+    if backend_name == "debian":
+        selected_profile = profile or "debian"
+        commands = NATIVE_TOOLCHAINS[selected_profile]
+        toolchains = {f"debian:{selected_profile}": commands}
+    elif backend_name is not None:
+        if backend_name not in NATIVE_TOOLCHAINS:
             raise GenerationError(
                 f"no native toolchain is registered for {backend_name!r}; "
-                f"supported backends: {', '.join(sorted(toolchains))}"
+                f"supported backends: {', '.join(sorted(NATIVE_TOOLCHAINS))}"
             )
-        commands = toolchains[backend_name]
-        key = f"{backend_name}:{profile}" if profile else backend_name
-        toolchains = {key: commands}
+        toolchains = {backend_name: NATIVE_TOOLCHAINS[backend_name]}
+    else:
+        toolchains = {
+            "debian": NATIVE_TOOLCHAINS["debian"],
+            "termux": NATIVE_TOOLCHAINS["termux"],
+            "arch": NATIVE_TOOLCHAINS["arch"],
+            "rpm": NATIVE_TOOLCHAINS["rpm"],
+            "appimage": NATIVE_TOOLCHAINS["appimage"],
+        }
 
     results: dict[str, Any] = {}
     for name, commands in toolchains.items():
@@ -92,13 +105,133 @@ def generate(manifest: dict[str, Any], backend_name: str, output_dir: str | Path
     return backends[backend_name].generate(manifest, output)
 
 
+def _run(
+    command: list[str],
+    *,
+    cwd: Path,
+    timeout: int,
+    operation: str,
+) -> subprocess.CompletedProcess[str]:
+    try:
+        result = subprocess.run(
+            command,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise GenerationError(f"{operation} exceeded the {timeout}-second timeout") from exc
+    except OSError as exc:
+        raise GenerationError(f"could not start {operation}: {exc}") from exc
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip() or "no diagnostic output"
+        raise GenerationError(f"{operation} failed with exit code {result.returncode}: {detail}")
+    return result
+
+
+def _validate_deb(
+    artifact: Path,
+    *,
+    output: Path,
+    expected: tuple[str, str, str],
+    destinations: list[str],
+) -> None:
+    executable = shutil.which("dpkg-deb")
+    if executable is None:
+        raise GenerationError(
+            f"package was created at {artifact}, but dpkg-deb is unavailable for validation"
+        )
+
+    info = _run(
+        [executable, "--info", str(artifact)],
+        cwd=output,
+        timeout=60,
+        operation="dpkg-deb metadata inspection",
+    )
+    contents = _run(
+        [executable, "--contents", str(artifact)],
+        cwd=output,
+        timeout=60,
+        operation="dpkg-deb payload inspection",
+    )
+    fields = _run(
+        [executable, "--field", str(artifact), "Package", "Version", "Architecture"],
+        cwd=output,
+        timeout=60,
+        operation="dpkg-deb field inspection",
+    )
+    del info  # Successful --info is itself a required archive integrity check.
+
+    actual = tuple(fields.stdout.splitlines())
+    if actual != expected:
+        raise GenerationError(
+            f"package metadata does not match the manifest: expected {expected!r}, got {actual!r}"
+        )
+
+    listing = contents.stdout
+    missing = [destination for destination in destinations if destination not in listing]
+    if missing:
+        raise GenerationError(
+            "package archive is missing declared payload destinations: " + ", ".join(missing)
+        )
+
+
+def _copy_payload(
+    files_root: Path,
+    staging_root: Path,
+    prefix: str,
+    data_files: list[dict[str, Any]],
+) -> list[str]:
+    installed: list[str] = []
+    prefix_path = PurePosixPath(prefix.lstrip("/"))
+    for index, item in enumerate(data_files):
+        source_value = item["SOURCE"]
+        source = (files_root / source_value).resolve()
+        if files_root != source and files_root not in source.parents:
+            raise GenerationError(
+                f"DATA_FILES[{index}].SOURCE resolves outside FILES_DIR: {source_value!r}"
+            )
+        if not source.exists():
+            raise GenerationError(f"package payload source does not exist: {source}")
+        if not (source.is_file() or source.is_dir()):
+            raise GenerationError(f"package payload source is not a regular file or directory: {source}")
+
+        destination = PurePosixPath(item["DESTINATION"])
+        if (
+            destination.is_absolute()
+            or not destination.parts
+            or any(part in {"", ".", ".."} for part in destination.parts)
+            or "\\" in item["DESTINATION"]
+        ):
+            raise GenerationError(
+                f"DATA_FILES[{index}].DESTINATION must be a safe relative path"
+            )
+        relative = prefix_path / destination
+        target = staging_root.joinpath(*relative.parts)
+        target_resolved = target.resolve()
+        if staging_root.resolve() not in target_resolved.parents:
+            raise GenerationError(
+                f"DATA_FILES[{index}].DESTINATION escapes the package staging directory"
+            )
+        if target.exists():
+            raise GenerationError(f"duplicate or overlapping package destination: {relative}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(source, target)
+        else:
+            shutil.copy2(source, target)
+        installed.append(relative.as_posix())
+    return installed
+
 
 def build_deb(
     manifest_path: str | Path,
     output_dir: str | Path,
     timeout: int = 1800,
 ) -> Path:
-    """Build and inspect a Debian-family .deb using termux-create-package and dpkg-deb."""
+    """Build a Debian or Termux .deb using that profile's native packaging tool."""
     from .manifest import load_manifest
 
     manifest_file = Path(manifest_path).resolve()
@@ -114,10 +247,11 @@ def build_deb(
         raise GenerationError("unsupported Debian package profile")
 
     output = Path(output_dir).resolve()
+    if output.exists() and not output.is_dir():
+        raise GenerationError(f"output path exists and is not a directory: {output}")
     output.mkdir(parents=True, exist_ok=True)
 
-    files_dir_value = target.get("FILES_DIR", ".")
-    files_root = Path(files_dir_value)
+    files_root = Path(target.get("FILES_DIR", "."))
     if not files_root.is_absolute():
         files_root = manifest_file.parent / files_root
     files_root = files_root.resolve()
@@ -129,19 +263,9 @@ def build_deb(
         raise GenerationError(
             "Debian package builds require at least one TARGETS.DEBIAN.DATA_FILES entry"
         )
-    for index, item in enumerate(data_files):
-        source = (files_root / item["SOURCE"]).resolve()
-        if files_root != source and files_root not in source.parents:
-            raise GenerationError(
-                f"DATA_FILES[{index}].SOURCE resolves outside FILES_DIR: {item['SOURCE']!r}"
-            )
-        if not source.exists():
-            raise GenerationError(f"package payload source does not exist: {source}")
 
     package = target.get("PACKAGE_NAME")
     if package is None:
-        import re
-
         package = re.sub(
             r"[^a-z0-9+.-]+", "-", manifest["PROJECT"]["NAME"].lower()
         ).strip("-+.")
@@ -151,11 +275,42 @@ def build_deb(
     if artifact.exists():
         raise GenerationError(f"refusing to overwrite existing package: {artifact}")
 
-    with tempfile.TemporaryDirectory(prefix=".pkgforge-build-", dir=output) as workspace:
-        generated = generate(manifest, "debian", Path(workspace))
+    with tempfile.TemporaryDirectory(prefix=".pkgforge-build-", dir=output) as workspace_name:
+        workspace = Path(workspace_name)
+        generated = generate(manifest, "debian", workspace)
+        control_preview = next(path for path in generated if path.name == "control")
         config_path = next(
             path for path in generated if path.name == "termux-create-package.json"
         )
+        prefix = target.get(
+            "INSTALLATION_PREFIX",
+            "/data/data/com.termux/files/usr" if profile == "termux" else "/usr",
+        )
+
+        if profile == "debian":
+            executable = shutil.which("dpkg-deb")
+            if executable is None:
+                raise GenerationError("dpkg-deb was not found on PATH")
+            staging = workspace / "package-root"
+            staging.mkdir()
+            installed = _copy_payload(files_root, staging, prefix, data_files)
+            control_dir = staging / "DEBIAN"
+            control_dir.mkdir()
+            shutil.copy2(control_preview, control_dir / "control")
+            _run(
+                [executable, "--build", "--root-owner-group", str(staging), str(artifact)],
+                cwd=output,
+                timeout=timeout,
+                operation="dpkg-deb package build",
+            )
+            _validate_deb(
+                artifact,
+                output=output,
+                expected=(package, version, architecture),
+                destinations=installed,
+            )
+            return artifact
+
         config = json.loads(config_path.read_text(encoding="utf-8"))
         config["files_dir"] = str(files_root)
         config["deb_dir"] = str(output)
@@ -164,90 +319,26 @@ def build_deb(
             json.dumps(config, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-
         executable = shutil.which("termux-create-package")
         if executable is None:
             raise GenerationError(
                 "termux-create-package was not found on PATH; install the official "
                 "Termux package-building utility before running this command"
             )
-        try:
-            result = subprocess.run(
-                [executable, str(config_path.resolve())],
-                cwd=manifest_file.parent,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise GenerationError(
-                f"Termux package build exceeded the {timeout}-second timeout"
-            ) from exc
-        except OSError as exc:
-            raise GenerationError(f"could not start termux-create-package: {exc}") from exc
-
-        if result.stdout:
-            print(result.stdout, end="")
-        if result.returncode != 0:
-            detail = result.stderr.strip() or result.stdout.strip() or "no diagnostic output"
-            raise GenerationError(
-                f"termux-create-package failed with exit code {result.returncode}: {detail}"
-            )
+        _run(
+            [executable, str(config_path.resolve())],
+            cwd=manifest_file.parent,
+            timeout=timeout,
+            operation="termux-create-package",
+        )
         if not artifact.is_file():
             raise GenerationError(
                 f"termux-create-package reported success but expected artifact is missing: {artifact}"
             )
-
-        dpkg_deb = shutil.which("dpkg-deb")
-        if dpkg_deb is None:
-            raise GenerationError(
-                f"package was created at {artifact}, but dpkg-deb is unavailable for validation"
-            )
-        validation_commands = (
-            ["--info", str(artifact)],
-            ["--contents", str(artifact)],
-            ["--field", str(artifact), "Package", "Version", "Architecture"],
+        _validate_deb(
+            artifact,
+            output=output,
+            expected=(package, version, architecture),
+            destinations=[item["DESTINATION"] for item in data_files],
         )
-        validation_results: list[subprocess.CompletedProcess[str]] = []
-        for arguments in validation_commands:
-            try:
-                validation = subprocess.run(
-                    [dpkg_deb, *arguments],
-                    cwd=output,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                    check=False,
-                )
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                raise GenerationError(
-                    f"package was created at {artifact}, but dpkg-deb validation "
-                    f"could not run: {exc}"
-                ) from exc
-            if validation.returncode != 0:
-                detail = (validation.stderr or "").strip() or (validation.stdout or "").strip()
-                raise GenerationError(
-                    f"package was created but dpkg-deb rejected it: {detail}"
-                )
-            validation_results.append(validation)
-
-        expected_fields = [package, version, architecture]
-        actual_fields = (validation_results[2].stdout or '').splitlines()
-        if actual_fields != expected_fields:
-            raise GenerationError(
-                "package metadata does not match the manifest: "
-                f"expected {expected_fields!r}, got {actual_fields!r}"
-            )
-        contents = validation_results[1].stdout or ''
-        missing_payload = [
-            item["DESTINATION"]
-            for item in data_files
-            if item["DESTINATION"] not in contents
-        ]
-        if missing_payload:
-            raise GenerationError(
-                "package archive is missing declared payload destinations: "
-                + ", ".join(missing_payload)
-            )
         return artifact

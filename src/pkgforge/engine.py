@@ -51,7 +51,8 @@ def check_toolchains(
     if backend_name == "debian":
         selected_profile = profile or "debian"
         commands = NATIVE_TOOLCHAINS[selected_profile]
-        toolchains = {f"debian:{selected_profile}": commands}
+        key = "debian" if profile in {None, "debian"} else "debian:termux"
+        toolchains = {key: commands}
     elif backend_name is not None:
         if backend_name not in NATIVE_TOOLCHAINS:
             raise GenerationError(
@@ -263,6 +264,19 @@ def build_deb(
         raise GenerationError(
             "Debian package builds require at least one TARGETS.DEBIAN.DATA_FILES entry"
         )
+    for index, item in enumerate(data_files):
+        source_value = item["SOURCE"]
+        source = (files_root / source_value).resolve()
+        if files_root != source and files_root not in source.parents:
+            raise GenerationError(
+                f"DATA_FILES[{index}].SOURCE resolves outside FILES_DIR: {source_value!r}"
+            )
+        if not source.exists():
+            raise GenerationError(f"package payload source does not exist: {source}")
+        if not (source.is_file() or source.is_dir()):
+            raise GenerationError(
+                f"package payload source is not a regular file or directory: {source}"
+            )
 
     package = target.get("PACKAGE_NAME")
     if package is None:

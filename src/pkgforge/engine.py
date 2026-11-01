@@ -392,10 +392,13 @@ def build_deb(
                 raise GenerationError("dpkg-deb was not found on PATH")
             staging = workspace / "package-root"
             staging.mkdir()
-            installed = _copy_payload(\n                files_root, staging, prefix, data_files, excluded_path=output\n            )
+            installed = _copy_payload(
+                files_root, staging, prefix, data_files, excluded_path=output
+            )
             control_dir = staging / "DEBIAN"
             control_dir.mkdir()
-            shutil.copy2(control_preview, control_dir / "control")\n            _copy_debian_control_files(files_root, control_dir)
+            shutil.copy2(control_preview, control_dir / "control")
+            _copy_debian_control_files(files_root, control_dir)
             _run(
                 [executable, "--build", "--root-owner-group", str(staging), str(artifact)],
                 cwd=output,

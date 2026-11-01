@@ -717,11 +717,22 @@ def build_arch(
             )
         built = artifacts[0]
         metadata = _run(
-            [pacman, "-Qp", "--print-format", "%n|%v|%a", str(built)],
-            cwd=workspace, timeout=60, operation="pacman package metadata inspection",
+            [pacman, "-Qip", str(built)],
+            cwd=workspace,
+            timeout=60,
+            operation="pacman package metadata inspection",
             env=environment,
         )
-        actual = metadata.stdout.strip().split("|")
+        metadata_fields: dict[str, str] = {}
+        for line in metadata.stdout.splitlines():
+            field, separator, value = line.partition(":")
+            if separator and field.strip() in {"Name", "Version", "Architecture"}:
+                metadata_fields[field.strip()] = value.strip()
+        actual = [
+            metadata_fields.get("Name"),
+            metadata_fields.get("Version"),
+            metadata_fields.get("Architecture"),
+        ]
         expected = [pkgname, f"{pkgver}-{pkgrel}", target.get("ARCHITECTURE", "any")]
         if actual != expected:
             raise GenerationError(

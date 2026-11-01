@@ -41,7 +41,7 @@ See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.sch
 | AppImage | AppDir and AppRun scaffold | Not implemented |
 | Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
 
-The Debian and Termux profiles use different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Broader Debian release coverage and a real Termux environment build still need verification. Mocked Termux subprocess tests validate orchestration, not compatibility with every Termux toolchain version.
+The Debian backend exposes two profiles and uses different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Broader Debian release coverage and a real Termux environment build still need verification. Mocked Termux subprocess tests validate orchestration, not compatibility with every Termux toolchain version.
 
 ## Commands
 
@@ -63,7 +63,7 @@ Set `TARGETS.DEBIAN.PROFILE` to `debian` or `termux`. The default is `debian`.
 - `ARCHITECTURE`: package architecture. Termux accepts `all`, `arm`, `i686`, `aarch64`, or `x86_64`.
 - `INSTALLATION_PREFIX`: defaults to `/usr` for Debian and `/data/data/com.termux/files/usr` for Termux. Termux's prefix is enforced.
 - `FILES_DIR`: payload root, relative to the manifest directory unless absolute.
-- `DATA_FILES`: explicit `SOURCE` and `DESTINATION` mappings. Source paths must resolve inside `FILES_DIR`; destinations are relative to the installation prefix.
+- `DATA_FILES`: explicit `SOURCE` and `DESTINATION` mappings. Source paths must resolve inside `FILES_DIR`; destinations are relative to the installation prefix. `FIX_PERMISSIONS` defaults to `true` and normalizes directories/executables to `0755` and regular files to `0644`.
 - `DEPENDENCY_MAP`: explicit mapping from canonical runtime dependency identifiers to native package names.
 
 Example:
@@ -97,4 +97,4 @@ ruff check .
 mypy src
 ```
 
-Generation writes text definitions only. Build commands invoke native tools without a shell, use bounded timeouts, refuse to overwrite existing artifacts, and never install the resulting package. Review generated recipes before using them. Project licensing has not yet been selected; do not assume a license until one is explicitly added.
+Generation writes text definitions only. The implemented native build path currently supports Debian and Termux `.deb` packages; Arch, RPM, and AppImage are generators only. Debian builds reject payload symlinks escaping `FILES_DIR`, preserve in-root symlinks, exclude the output directory from recursive payload copies, preserve supported maintainer/control files, use bounded native-tool timeouts, refuse to overwrite existing artifacts, and never install the resulting package. Review generated recipes before using them. Project licensing has not yet been selected; do not assume a license until one is explicitly added.

@@ -153,7 +153,11 @@ def test_toolchain_diagnostics_report_missing_tools(monkeypatch):
 
     monkeypatch.setattr(
         "pkgforge.engine.shutil.which",
-        lambda command: f"/usr/bin/{command}" if command in {"makepkg", "pacman", "bsdtar"} else None,
+        lambda command: (
+            f"/usr/bin/{command}"
+            if command in {"makepkg", "pacman", "bsdtar"}
+            else None
+        ),
     )
     report = check_toolchains("arch")
     assert report["AVAILABLE"] is True

@@ -33,7 +33,11 @@ def list_backends() -> list[dict[str, Any]]:
             "SUPPORTED_PLATFORMS": list(backend.supported_platforms),
             "GENERATED_FILES": list(backend.generated_files),
             "BUILD_SUPPORTED": backend.name in {"debian", "arch"},
-            "BUILD_PROFILES": ["debian", "termux"] if backend.name == "debian" else (["arch"] if backend.name == "arch" else []),
+            "BUILD_PROFILES": (
+                ["debian", "termux"]
+                if backend.name == "debian"
+                else ["arch"] if backend.name == "arch" else []
+            ),
         }
         for backend in get_backends().values()
     ]
@@ -520,14 +524,30 @@ def _copy_arch_payload(
             raise GenerationError(
                 f"TARGETS.ARCH.DATA_FILES[{index}].DESTINATION must be a safe relative path"
             )
-        if destination in destinations:
-            raise GenerationError(f"duplicate Arch payload destination: {destination}")
+        if any(
+            destination == existing
+            or destination.startswith(existing + "/")
+            or existing.startswith(destination + "/")
+            for existing in destinations
+        ):
+            raise GenerationError(f"overlapping Arch payload destination: {destination}")
         destinations.add(destination)
 
         candidates = [source]
         if source.is_dir():
             candidates.extend(source.rglob("*"))
         for candidate in candidates:
+            try:
+                candidate_relative = candidate.relative_to(files_root).as_posix()
+            except ValueError:
+                candidate_relative = candidate.name
+            if (
+                candidate.name in patterns
+                or any(fnmatch.fnmatchcase(candidate_relative, pattern) for pattern in patterns)
+                or candidate.resolve() == output
+                or output in candidate.resolve().parents
+            ):
+                continue
             if candidate.is_symlink():
                 try:
                     link_target = candidate.resolve(strict=True)
@@ -612,10 +632,17 @@ def build_arch(
     target = manifest["TARGETS"].get("ARCH", {})
     if target.get("ENABLED", True) is not True:
         raise GenerationError("Arch backend is disabled in the manifest")
-    tools = {name: shutil.which(name) for name in ("makepkg", "pacman", "bsdtar")}
-    missing = [name for name, path in tools.items() if path is None]
+    makepkg = shutil.which("makepkg")
+    pacman = shutil.which("pacman")
+    bsdtar = shutil.which("bsdtar")
+    missing = [
+        name for name, executable in (
+            ("makepkg", makepkg), ("pacman", pacman), ("bsdtar", bsdtar)
+        ) if executable is None
+    ]
     if missing:
         raise GenerationError("Arch build requires missing tool(s): " + ", ".join(missing))
+    assert makepkg is not None and pacman is not None and bsdtar is not None
 
     output = Path(output_dir).resolve()
     if output.exists() and not output.is_dir():
@@ -655,7 +682,6 @@ def build_arch(
 
         environment = os.environ.copy()
         environment["LC_ALL"] = "C"
-        makepkg, pacman, bsdtar = tools["makepkg"], tools["pacman"], tools["bsdtar"]
         srcinfo = _run(
             [makepkg, "--printsrcinfo"], cwd=workspace, timeout=min(timeout, 120),
             operation="makepkg .SRCINFO generation", env=environment,

@@ -65,7 +65,7 @@ Use `pkgforge COMMAND --help` for details.
 
 ## Arch Linux packages and lifecycle handling
 
-The Arch backend generates a native PKGBUILD, an optional package .install script, optional ALPM transaction hooks under hooks/, and PACKAGE-NOTES.md. Native builds also retain .SRCINFO in the output directory. The builder requires makepkg, pacman, and bsdtar; it refuses to run as root, does not install dependencies, does not install the resulting package, and validates package metadata and declared payload paths before returning the artifact.
+The Arch backend generates a native PKGBUILD, an optional package .install script, optional ALPM transaction hooks under hooks/, and PACKAGE-NOTES.md. Native builds also retain .SRCINFO in the output directory. The self-hosting pkgForge package also installs the pkgforge(1) manual page under /usr/share/man/man1. The builder requires makepkg, pacman, and bsdtar; it refuses to run as root, does not install dependencies, does not install the resulting package, and validates package metadata and declared payload paths before returning the artifact.
 
 Example target configuration:
 

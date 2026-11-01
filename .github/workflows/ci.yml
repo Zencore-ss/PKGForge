@@ -39,7 +39,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src:ro" \
             -v "$GITHUB_WORKSPACE/arch-dist:/out" \
             archlinux:base-devel \
-            bash -euo pipefail -c '
+            bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
                 python python-build python-installer python-setuptools python-jsonschema
               cp -a /src /tmp/pkgforge-source
@@ -54,6 +54,10 @@ jobs:
               artifact="$(find /tmp/pkgforge-source/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"
               test -n "$artifact"
               pacman -U --noconfirm "$artifact"
+              pacman -Ql pkgforge
+              command -v pkgforge
+              pkgforge --version
+              ls -l /usr/share/man/man1/pkgforge.1.gz
               test "$(pkgforge --version)" = "pkgforge 1.1.0"
               test -f /usr/share/man/man1/pkgforge.1.gz
               pacman -Q pkgforge

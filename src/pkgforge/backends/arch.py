@@ -236,7 +236,9 @@ class ArchBackend(Backend):
             source_path = shlex.quote(source)
             destination_path = shlex.quote(destination)
             if source == ".":
-                lines.append('  mkdir -p -- "$pkgdir"')
+                lines.append(
+                    f'  mkdir -p -- "$pkgdir"/{destination_path}'
+                )
                 lines.append(
                     f'  cp -a -- "$startdir/payload/." "$pkgdir"/{destination_path}/'
                 )

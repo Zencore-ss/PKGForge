@@ -1,19 +1,18 @@
 # pkgForge
 
-**pkgForge** is a cross-platform, extensible software packaging engine. It uses one canonical JSON project manifest and independent backends to generate native packaging definitions. Actual package builds and artifact validation are separate capabilities and are reported honestly.
+**pkgForge** is an independent, extensible software packaging engine. It validates one canonical JSON project manifest, generates native packaging definitions, invokes supported native package builders, and inspects the resulting artifacts.
 
-The project is being developed in phases. The current baseline provides manifest validation, a backend registry, starter generators for Debian, Arch, RPM, and AppImage, and an adapter to the SemVer Forge companion tool.
+pkgForge is deliberately separate from version-management and release automation. Its job is to package the version already declared by the project manifest, not calculate versions, manage changelogs, create releases, or synchronize version files. A higher-level tool can coordinate pkgForge with a separate version engine without making either engine dependent on the other.
 
 ## Design principles
 
 - Canonical, versioned JSON metadata with `UPPERCASE_SNAKE_CASE` keys.
-- Nested JSON objects provide named metadata sections.
-- Strict parsing and semantic validation before generation.
 - Native packaging tools remain responsible for native artifacts.
-- Generating files, building packages, and validating artifacts are distinct operations.
-- No silent overwrites, package-manager execution, or release actions as side effects of generation.
-- Backends are independent modules behind a documented interface.
-- Preserve existing project layouts unless the user explicitly asks to change them.
+- Manifest validation, definition generation, package building, and artifact inspection are distinct operations.
+- No automatic package installation or execution of generated recipes.
+- No silent overwrites of existing generated files or artifacts.
+- Backends are independent modules behind a documented plugin interface.
+- Preserve existing project layouts unless explicitly asked to change them.
 
 ## Quick start
 
@@ -23,88 +22,87 @@ Requires Python 3.11 or newer.
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[dev]'
-pkgforge init ./example-project
+pkgforge init ./example-project/pkgforge.json
 pkgforge validate ./example-project/pkgforge.json
 pkgforge backends
 pkgforge generate ./example-project/pkgforge.json --backend debian --output ./generated
+pkgforge doctor --backend debian
+pkgforge validate examples/debian.pkgforge.json
+pkgforge build examples/debian.pkgforge.json --backend debian --output ./dist
+pkgforge validate examples/pkgforge-self.pkgforge.json
+# On Arch Linux, as an unprivileged user:
+pkgforge doctor --backend arch
+pkgforge build examples/pkgforge-self.pkgforge.json --backend arch --output ./dist
 ```
 
-Generation writes only to the specified output directory. It does not build a package, install dependencies, modify source files, or run generated recipes. Run `pkgforge doctor` to inspect whether the native packaging tools are present; this check does not execute them. The Debian backend builds both its `debian` and `termux` profiles using the official `termux-create-package` utility and `dpkg-deb` for archive, payload, and metadata inspection.
+See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/package-lifecycle.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.json), the [buildable Debian example](examples/debian.pkgforge.json), and the [pkgForge self-hosting Arch manifest](examples/pkgforge-self.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md).
 
-## Canonical manifest
+## Backend implementation status
 
-See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), and [the example manifest](examples/minimal.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md). JSON objects such as `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, `PACKAGING`, and `VERSIONING` provide the named sections. pkgForge does not invent a new syntax.
-
-## Current backend status
-
-| Backend | Current output | Builds artifact |
+| Backend | Definition generation | Native build |
 |---|---|---|
-| Debian / Termux | Debian control preview and `termux-create-package` manifest; native `.deb` build and `dpkg-deb` archive/metadata inspection | Both profiles implemented through the shared native builder |
-| Arch Linux | Starter `PKGBUILD` | Not implemented |
+| Debian / Termux | Debian control metadata and Termux builder manifest | Native `.deb` builds supported through `dpkg-deb` (Debian profile) and `termux-create-package` (Termux profile) |
+| Arch Linux | `PKGBUILD`, pacman install script, ALPM hooks, package notes, `.SRCINFO` | Native `makepkg` build and artifact inspection |
 | RPM | Starter spec file | Not implemented |
-| AppImage | AppDir scaffold and AppRun starter | Not implemented |
+| AppImage | AppDir and AppRun scaffold | Not implemented |
 | Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
 
-Generated definitions are scaffolds and are not proof of a successful package build. The Termux profile can now invoke its native builder and inspect the resulting archive with dpkg-deb; conventional Debian builds and artifact-level checks beyond archive inspection remain pending.
-
-## Semantic versioning
-
-pkgForge can generate a SemVer Forge companion configuration that points to the canonical `PROJECT.VERSION` JSON field. The uploaded SemVer Forge archive must be installed or its launcher provided via `PKGFORGE_SEMVER_FORGE`.
-
-From the root of a Git repository that contains `pkgforge.json`:
-
-```sh
-pkgforge version init
-pkgforge version current
-pkgforge version next --explain
-pkgforge version sync --dry-run
-pkgforge version release --dry-run
-```
-
-Read [the integration guide](docs/semver-forge-integration.md) before performing a release. Release commands can update the manifest and changelog and create local Git tags. They are never invoked as a side effect of package generation.
+The Debian backend exposes two profiles and uses different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Arch is also exercised in a real Arch Linux base-devel container: CI builds pkgForge with makepkg, installs it with pacman, checks the CLI/manual page, and removes it with pacman. Broader Debian release coverage and a real Termux environment build also remain outstanding. Mocked Termux subprocess tests validate orchestration, not compatibility with every Termux toolchain version.
 
 ## Commands
 
-- `pkgforge init PATH`: create an example manifest without overwriting an existing file.
-- `pkgforge validate MANIFEST`: validate metadata.
-- `pkgforge inspect MANIFEST`: print a summary.
-- `pkgforge backends`: list backend capabilities.
-- `pkgforge doctor [--backend NAME] [--profile debian|termux]`: check native packaging executables on `PATH` without running them.
-- `pkgforge build MANIFEST --backend debian --output DIR`: build and inspect a Debian-family `.deb` using the profile in the manifest.
-- `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition scaffolds without executing them.
-- `pkgforge version init [MANIFEST]`: create the SemVer Forge TOML adapter config without overwriting.
-- `pkgforge version COMMAND [ARGS...]`: forward an explicit version operation to SemVer Forge.
-- `pkgforge --version`: show the installed pkgForge version.
+- `pkgforge init PATH`: create an example manifest without overwriting.
+- `pkgforge validate MANIFEST`: validate the manifest and schema.
+- `pkgforge inspect MANIFEST`: print a concise project summary.
+- `pkgforge backends`: list generation and build capabilities.
+- `pkgforge doctor [--backend NAME] [--profile debian|termux]`: detect native tools without executing them.
+- `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition files without running them.
+- `pkgforge build MANIFEST --backend debian --output DIR`: build and inspect a Debian-family package.
+- `pkgforge build MANIFEST --backend arch --output DIR`: build and inspect an Arch package using makepkg (must run as an unprivileged user).
 
 Use `pkgforge COMMAND --help` for details.
 
-## Development
 
-```sh
-python -m pip install -e '.[dev]'
-pytest
-ruff check .
-mypy src
+## Arch Linux packages and lifecycle handling
+
+The Arch backend generates a native PKGBUILD, an optional package .install script, optional ALPM transaction hooks under hooks/, and PACKAGE-NOTES.md. Native builds also retain .SRCINFO in the output directory. The self-hosting pkgForge package also installs the pkgforge(1) manual page under /usr/share/man/man1. The builder requires makepkg, pacman, and bsdtar; it refuses to run as root, does not install dependencies, does not install the resulting package, and validates package metadata and declared payload paths before returning the artifact.
+
+Example target configuration:
+
+```json
+{
+  "TARGETS": {
+    "ARCH": {
+      "ENABLED": true,
+      "PACKAGE_NAME": "exampleapp",
+      "ARCHITECTURE": "any",
+      "RELEASE": "1",
+      "DEPENDS": ["python"],
+      "MAKEDEPENDS": ["python-build"],
+      "BACKUP": ["etc/exampleapp.conf"],
+      "DATA_FILES": [
+        {"SOURCE": "bin/example", "DESTINATION": "usr/bin/example"}
+      ],
+      "INSTALL_HOOKS": {
+        "POST_INSTALL": ["systemctl daemon-reload"]
+      }
+    }
+  }
+}
 ```
 
-## Security and release status
+Pacman owns installed package files. Use BACKUP for configuration preservation, install scripts for necessary transaction actions, and ALPM hooks for transaction-triggered maintenance. Do not manually delete package-owned files or user data from removal hooks. Common caches and bytecode are excluded from Arch payload staging by default; additional patterns belong in TARGETS.ARCH.EXCLUDE. See the package lifecycle guide for Debian maintainer scripts, dpkg triggers, Arch hooks, configuration handling, man pages, and service integration.
 
-Generation commands only write text definitions and do not execute recipes. The explicit Debian-family build command invokes termux-create-package and dpkg-deb as argument arrays without a shell, uses a timeout, and does not install the package or modify any active system prefix. Both Debian and Termux profiles use the native builder. The SemVer Forge companion executes configured release test/build commands only when its explicit commands are run. Treat those configured commands as trusted code.
+## Debian and Termux payloads
 
-Project licensing has not yet been selected. Do not assume a license until one is explicitly added.
+Set `TARGETS.DEBIAN.PROFILE` to `debian` or `termux`. The default is `debian`.
 
-
-## Termux .deb packages
-
-Set `TARGETS.DEBIAN.PROFILE` to `termux` for Termux packages or `debian` for conventional Debian-family packages. Termux packages install below
-`/data/data/com.termux/files/usr`; this prefix is enforced by the backend.
-The Termux architecture values accepted by the manifest are `all`, `arm`,
-`i686`, `aarch64`, and `x86_64`.
-
-Package payload files are declared explicitly. Each `DATA_FILES` item maps a
-source path inside `FILES_DIR` to a destination relative to the installation
-prefix. Source paths may not escape `FILES_DIR`, and destination paths may not
-escape the installation prefix.
+- `PACKAGE_NAME`: optional native package name.
+- `ARCHITECTURE`: package architecture. Termux accepts `all`, `arm`, `i686`, `aarch64`, or `x86_64`.
+- `INSTALLATION_PREFIX`: defaults to `/usr` for Debian and `/data/data/com.termux/files/usr` for Termux. Termux's prefix is enforced.
+- `FILES_DIR`: payload root, relative to the manifest directory unless absolute.
+- `DATA_FILES`: explicit `SOURCE` and `DESTINATION` mappings. Source paths must resolve inside `FILES_DIR`; destinations are relative to the installation prefix. `FIX_PERMISSIONS` defaults to `true` and normalizes directories/executables to `0755` and regular files to `0644`.
+- `DEPENDENCY_MAP`: explicit mapping from canonical runtime dependency identifiers to native package names.
 
 Example:
 
@@ -113,11 +111,11 @@ Example:
   "TARGETS": {
     "DEBIAN": {
       "ENABLED": true,
-      "PROFILE": "termux",
+      "PROFILE": "debian",
       "ARCHITECTURE": "all",
       "FILES_DIR": "package-files",
       "DEPENDENCY_MAP": [
-        {"DEPENDENCY": "python", "PACKAGE": "python"}
+        {"DEPENDENCY": "python", "PACKAGE": "python3"}
       ],
       "DATA_FILES": [
         {"SOURCE": "bin/my-tool", "DESTINATION": "bin/my-tool"},
@@ -128,31 +126,13 @@ Example:
 }
 ```
 
-Generate definitions without building:
+## Development
 
 ```sh
-pkgforge generate pkgforge.json --backend debian --output ./pkgforge-generated
+python -m pip install -e '.[dev]'
+pytest
+ruff check .
+mypy src
 ```
 
-Check the native builder and archive inspector:
-
-```sh
-pkgforge doctor --backend debian --profile termux
-```
-
-Build and inspect the included sample package:
-
-```sh
-pkgforge build examples/termux.pkgforge.json --backend debian --output ./dist
-```
-
-The sample manifest maps a documentation payload from
-`examples/termux-package-files` into the Termux prefix. It is architecture
-independent and does not require runtime dependencies.
-
-The build command invokes `termux-create-package` directly without a shell,
-uses a bounded timeout, refuses to overwrite an existing package, and then
-runs `dpkg-deb --info`, `--contents`, and `--field` against the resulting archive to inspect its metadata and payload. It does not install the
-package or modify the active Termux prefix. Install the official
-[termux-create-package](https://github.com/termux/termux-create-package)
-utility separately; it is not installed automatically by pkgForge.
+Generation writes text definitions only. The native build paths support Debian/Termux `.deb` packages and Arch `.pkg.tar.*` packages. RPM and AppImage remain generators only. Debian builds reject payload symlinks escaping `FILES_DIR`, preserve in-root symlinks, exclude the output directory from recursive payload copies, preserve supported maintainer/control files, use bounded native-tool timeouts, refuse to overwrite existing artifacts, and never install the resulting package. Review generated recipes before using them. Project licensing has not yet been selected; do not assume a license until one is explicitly added.

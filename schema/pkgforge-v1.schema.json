@@ -229,6 +229,195 @@
                 },
                 "FIX_PERMISSIONS": {
                   "type": "boolean"
+                },
+                "STAGE_ONLY": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "OPTDEPENDS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "CONFLICTS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "PROVIDES": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "REPLACES": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "GROUPS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "BACKUP": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "PREPARE_COMMANDS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "CHECK_COMMANDS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "EXCLUDE": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "SHA256SUMS": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "INSTALL_HOOKS": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "PRE_INSTALL": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "POST_INSTALL": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "PRE_UPGRADE": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "POST_UPGRADE": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "PRE_REMOVE": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "POST_REMOVE": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "ALPM_HOOKS": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "NAME",
+                "DESCRIPTION",
+                "WHEN",
+                "OPERATION",
+                "TYPE",
+                "TARGET",
+                "EXEC"
+              ],
+              "properties": {
+                "NAME": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "DESCRIPTION": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "WHEN": {
+                  "enum": [
+                    "PreTransaction",
+                    "PostTransaction"
+                  ]
+                },
+                "OPERATION": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "Install",
+                      "Upgrade",
+                      "Remove"
+                    ]
+                  }
+                },
+                "TYPE": {
+                  "enum": [
+                    "Path",
+                    "Package"
+                  ]
+                },
+                "TARGET": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "EXEC": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ABORT_ON_FAIL": {
+                  "type": "boolean"
+                },
+                "NEEDS_TARGET": {
+                  "type": "boolean"
                 }
               }
             }
@@ -255,108 +444,16 @@
         }
       }
     },
-    "VERSIONING": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "STRATEGY": {
-          "type": "string",
-          "enum": [
-            "semantic_versioning"
-          ]
-        },
-        "TAG_PREFIX": {
-          "type": "string"
-        },
-        "BASELINE": {
-          "type": "string"
-        },
-        "REQUIRE_CLEAN": {
-          "type": "boolean"
-        },
-        "BREAKING_CHANGES": {
-          "type": "boolean"
-        },
-        "UNKNOWN_COMMIT": {
-          "type": "string",
-          "enum": [
-            "ignore",
-            "patch",
-            "minor",
-            "major"
-          ]
-        },
-        "MERGE_COMMITS": {
-          "type": "string",
-          "enum": [
-            "ignore",
-            "patch",
-            "minor",
-            "major"
-          ]
-        },
-        "IGNORED_TYPES": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "COMMIT_TYPES": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[A-Z][A-Z0-9_]*$"
-          },
-          "additionalProperties": {
-            "type": "string",
-            "enum": [
-              "ignore",
-              "patch",
-              "minor",
-              "major"
-            ]
-          }
-        },
-        "COMMIT_VERSION": {
-          "type": "boolean"
-        },
-        "ANNOTATED_TAG": {
-          "type": "boolean"
-        },
-        "NOTES_FILE": {
-          "type": "string"
-        },
-        "REQUIRE_CONFIRMATION": {
-          "type": "boolean"
-        },
-        "RELEASE_WHEN_NO_CHANGES": {
-          "type": "boolean"
-        },
-        "TEST_COMMANDS": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "BUILD_COMMANDS": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "ARTIFACT_PATHS": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
-    },
     "METADATA": {
       "type": "object",
       "propertyNames": {
         "pattern": "^[A-Z][A-Z0-9_]*$"
       }
+    },
+    "VERSIONING": {
+      "type": "object",
+      "description": "Legacy v1 compatibility field. pkgForge accepts this metadata but does not manage versions or releases.",
+      "additionalProperties": true
     }
   }
 }

@@ -92,7 +92,8 @@ class DebianBackend(Backend):
         )
         if not isinstance(prefix, str) or not prefix.startswith("/") or prefix.endswith("/"):
             raise GenerationError(
-                "TARGETS.DEBIAN.INSTALLATION_PREFIX must be an absolute path without a trailing slash"
+                "TARGETS.DEBIAN.INSTALLATION_PREFIX must be an absolute path "
+                "without a trailing slash"
             )
         if profile == "termux" and prefix != TERMUX_PREFIX:
             raise GenerationError(
@@ -177,6 +178,10 @@ class DebianBackend(Backend):
             if Path(source).is_absolute() or ".." in Path(source).parts:
                 raise GenerationError(
                     f"TARGETS.DEBIAN.DATA_FILES[{index}].SOURCE must stay inside FILES_DIR"
+                )
+            if not isinstance(destination, str) or not destination.strip():
+                raise GenerationError(
+                    f"TARGETS.DEBIAN.DATA_FILES[{index}].DESTINATION must be a non-empty path"
                 )
             destination = _validate_relative_destination(destination, index)
             if destination in data_files:

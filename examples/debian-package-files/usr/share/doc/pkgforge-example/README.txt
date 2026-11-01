@@ -1,0 +1,1 @@
+This is a minimal data-only package built with pkgForge.\n\nIt demonstrates manifest validation, payload staging, native Debian package creation, and archive inspection.\n

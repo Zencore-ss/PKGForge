@@ -22,3 +22,63 @@ jobs:
       - run: pytest
       - run: ruff check .
       - run: mypy src
+      - run: pkgforge --version
+      - run: pkgforge validate examples/debian.pkgforge.json
+      - run: pkgforge validate examples/pkgforge-self.pkgforge.json
+      - run: python -m build
+      - run: python -m twine check dist/*
+
+  arch-self-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, install, and remove pkgForge on Arch Linux
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/arch-dist"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$GITHUB_WORKSPACE/arch-dist:/out" \
+            archlinux:base-devel \
+            bash -euxo pipefail -c '
+              pacman -Syu --noconfirm --needed \
+                python python-build python-installer python-setuptools python-jsonschema
+              cp -a /src /tmp/pkgforge-source
+              useradd --create-home builder
+              chown -R builder:builder /tmp/pkgforge-source
+              su builder -s /bin/bash -c "
+                cd /tmp/pkgforge-source &&
+                PYTHONPATH=src python -m pkgforge.cli validate examples/pkgforge-self.pkgforge.json &&
+                PYTHONPATH=src python -m pkgforge.cli build examples/pkgforge-self.pkgforge.json --backend arch --output dist
+              "
+              cp -a /tmp/pkgforge-source/dist/. /out/
+              artifact="$(find /tmp/pkgforge-source/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"
+              test -n "$artifact"
+              mkdir -p /usr/share/man/man1
+              sed -i "/^NoExtract.*usr\\/share\\/man\\/\\* usr\\/share\\/info\\/\\*/d" /etc/pacman.conf
+              pacman -U --noconfirm "$artifact"
+              pacman -Ql pkgforge
+              pacman -Ql pkgforge | grep -q '__pycache__'
+              command -v pkgforge
+              pkgforge --version
+              pkgforge_bin="$(command -v pkgforge)"
+              pacman -Qkk pkgforge || true
+              find /usr -name "pkgforge.1*" -print
+              test "$(pkgforge --version)" = "pkgforge 1.1.0"
+              manpage="/usr/share/man/man1/pkgforge.1.gz"
+              grep -n "NoExtract" /etc/pacman.conf || true
+              ls -ld /usr/share/man /usr/share/man/man1 || true
+              ls -la /usr/share/man/man1 || true
+              stat "$manpage" || true
+              test -f "$manpage"
+              pacman -Q pkgforge
+              pacman -R --noconfirm pkgforge
+              test ! -e "$pkgforge_bin"
+              test ! -e "$manpage"
+              test -z "$(find /usr/lib -type d -path "*/site-packages/pkgforge/__pycache__" -print -quit)"
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkgforge-arch-package
+          path: arch-dist/*
+          if-no-files-found: error
+          include-hidden-files: true

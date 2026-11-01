@@ -1,0 +1,81 @@
+{
+  "SCHEMA_VERSION": 1,
+  "PROJECT": {
+    "NAME": "pkgForge",
+    "VERSION": "1.1.0",
+    "DESCRIPTION": "Extensible cross-platform software packaging engine",
+    "LICENSE": "unknown",
+    "MAINTAINER": "GR00T-User-706",
+    "HOMEPAGE": "https://github.com/GR00T-User-706/pkgForge"
+  },
+  "BUILD": {
+    "LANGUAGE": "python",
+    "SYSTEM": "setuptools",
+    "ENTRY_POINT": "pkgforge"
+  },
+  "DEPENDENCIES": {
+    "BUILD": [
+      "python-build",
+      "python-installer",
+      "python-setuptools"
+    ],
+    "RUNTIME": [
+      "python",
+      "python-jsonschema"
+    ],
+    "OPTIONAL": []
+  },
+  "TARGETS": {
+    "ARCH": {
+      "ENABLED": true,
+      "PACKAGE_NAME": "pkgforge",
+      "ARCHITECTURE": "any",
+      "RELEASE": "1",
+      "DEPENDS": [
+        "python",
+        "python-jsonschema"
+      ],
+      "MAKEDEPENDS": [
+        "python-build",
+        "python-installer",
+        "python-setuptools"
+      ],
+      "OPTDEPENDS": [],
+      "SOURCES": [],
+      "SHA256SUMS": [],
+      "FILES_DIR": "..",
+      "DATA_FILES": [
+        {
+          "SOURCE": ".",
+          "DESTINATION": "usr/share/doc/pkgforge/source",
+          "FIX_PERMISSIONS": true,
+          "STAGE_ONLY": true
+        }
+      ],
+      "BUILD_COMMANDS": [
+        "cd \"$startdir/payload\" && python -m build --wheel --no-isolation"
+      ],
+      "PACKAGE_COMMANDS": [
+        "python -m installer --destdir=\"$pkgdir\" \"$startdir\"/payload/dist/*.whl",
+        "python -m compileall -q \"$pkgdir$(python -c 'import sysconfig; print(sysconfig.get_path(\"purelib\"))')/pkgforge\"",
+        "install -Dm644 \"$startdir/payload/docs/man/pkgforge.1\" \"$pkgdir/usr/share/man/man1/pkgforge.1\"",
+        "gzip -n -f \"$pkgdir/usr/share/man/man1/pkgforge.1\""
+      ],
+      "PREPARE_COMMANDS": [],
+      "CHECK_COMMANDS": [],
+      "BACKUP": [],
+      "EXCLUDE": [],
+      "INSTALL_HOOKS": {},
+      "ALPM_HOOKS": []
+    }
+  },
+  "PACKAGING": {
+    "GENERATE_ONLY": false,
+    "VALIDATE_ARTIFACTS": true,
+    "OUTPUT_DIRECTORY": "dist"
+  },
+  "METADATA": {
+    "LICENSE_STATUS": "unselected",
+    "SELF_HOSTING": true
+  }
+}

@@ -12,17 +12,17 @@ python -m pip install -e '.[dev]'
 
 ## Project layout
 
-- `src/pkgforge/`: engine, CLI, manifest handling, version adapter, and backend implementations.
+- `src/pkgforge/`: packaging engine, CLI, manifest handling, and backend implementations.
 - `src/pkgforge/backends/`: built-in backends.
 - `schema/`: canonical JSON Schema source.
 - `src/pkgforge/schemas/`: packaged schema copy.
 - `tests/`: automated tests.
-- `docs/`: architecture, manifest, plugin, development, and release/version documentation.
+- `docs/`: architecture, manifest, plugin, development, and version policy.
 - `examples/`: sample manifests and payloads.
 
 ## Before implementation
 
-Read `AGENTS.md`, then inspect the relevant code, schema, tests, dependency declarations, and docs. Keep changes scoped. The archive/preservation guidance in AGENTS.md applies even where no archive directory currently exists.
+Read `AGENTS.md`, then inspect the relevant code, schema, tests, dependency declarations, and docs. Keep changes scoped and preserve existing project work.
 
 ## Validation
 
@@ -51,9 +51,9 @@ When adding or changing canonical fields:
 
 Keep backend generation separate from native build orchestration. Use the native ecosystem tool for actual package creation. Validate inputs and payload paths before subprocess execution. Include clear missing-tool, timeout, and nonzero-exit diagnostics. Do not install built artifacts as part of build validation.
 
-## Release/version changes
+## Version changes
 
-Follow [VERSIONING.md](VERSIONING.md). pkgForge engine version is controlled by `pyproject.toml` and synchronized with `src/pkgforge/__init__.py`. Packaged projects have their own `pkgforge.json` → `PROJECT.VERSION` and may use the SemVer Forge companion.
+Follow [VERSIONING.md](VERSIONING.md). pkgForge engine version is controlled by `pyproject.toml` and synchronized with `src/pkgforge/__init__.py`. Projects being packaged have their own `pkgforge.json` → `PROJECT.VERSION`. pkgForge does not perform release management.
 
 ## Pull request/change hygiene
 

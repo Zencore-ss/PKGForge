@@ -1,14 +1,14 @@
 # Canonical metadata manifest (schema version 1)
 
-pkgForge uses UTF-8 JSON. `SCHEMA_VERSION` identifies the supported manifest contract. Top-level JSON objects provide logical sections; JSON does not have separate TOML-style section headers.
+pkgForge uses UTF-8 JSON. `SCHEMA_VERSION` identifies the supported manifest contract. JSON objects provide named sections; JSON does not have TOML-style section headers.
 
 ## Naming and typing
 
 - Object keys MUST use `UPPERCASE_SNAKE_CASE`.
-- JSON types remain meaningful: booleans are `true`/`false`, numbers are numbers, strings are quoted, and lists are arrays in square brackets.
-- Required sections are `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, and `PACKAGING`. `VERSIONING` and `METADATA` are optional.
-- Target-specific fields belong under the appropriate `TARGETS.<BACKEND>` object. Their meanings are backend-specific.
-- The packaged JSON Schema provides structural validation; additional semantic checks enforce conventions and cross-field rules.
+- JSON types remain meaningful: booleans are `true`/`false`, numbers are numbers, strings are quoted, and lists are arrays.
+- Required sections are `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, and `PACKAGING`. `METADATA` is optional. `VERSIONING` is accepted as legacy v1 metadata for compatibility, but pkgForge does not interpret it or manage versions/releases.
+- Target-specific fields belong under the appropriate `TARGETS.<BACKEND>` object.
+- The packaged JSON Schema provides structural validation; semantic and backend checks enforce cross-field rules.
 
 ## Required fields
 
@@ -19,43 +19,55 @@ pkgForge uses UTF-8 JSON. `SCHEMA_VERSION` identifies the supported manifest con
 - `TARGETS`: non-empty object of target configuration objects.
 - `PACKAGING`: object.
 
-## Versioning section
-
-`VERSIONING` holds the settings used to generate SemVer Forge configuration, including `TAG_PREFIX`, `REQUIRE_CLEAN`, `BREAKING_CHANGES`, `UNKNOWN_COMMIT`, `MERGE_COMMITS`, `IGNORED_TYPES`, `COMMIT_TYPES`, `COMMIT_VERSION`, `ANNOTATED_TAG`, `NOTES_FILE`, `REQUIRE_CONFIRMATION`, `RELEASE_WHEN_NO_CHANGES`, `TEST_COMMANDS`, `BUILD_COMMANDS`, and `ARTIFACT_PATHS`. Defaults are applied when optional settings are omitted. See [the integration guide](semver-forge-integration.md).
-
-Commands configured under `TEST_COMMANDS` and `BUILD_COMMANDS` may be executed by SemVer Forge during explicitly requested release workflows. Only supply trusted commands. They are not run during metadata validation or packaging definition generation.
+`PROJECT.VERSION` is the version of the project being packaged. pkgForge reads and writes package metadata from that value; it does not calculate versions or perform release management. Version calculation and release lifecycle operations belong to a separate engine.
 
 ## Dependency mapping
 
-Canonical dependency identifiers are not automatically equated with distribution package names. For Debian, runtime dependencies must be mapped through an array of objects under `TARGETS.DEBIAN.DEPENDENCY_MAP`, for example `[{"DEPENDENCY":"pyside6","PACKAGE":"python3-pyside6"}]`. Record keys follow the uppercase naming convention; the actual dependency identifier and native package name are values. Arch dependencies are supplied explicitly in `TARGETS.ARCH.DEPENDS` and `MAKEDEPENDS`. This avoids false assumptions between Python distribution names, import names, and operating-system package names.
+Canonical dependency identifiers are not automatically equated with distribution package names. For Debian, runtime dependencies must be mapped through `TARGETS.DEBIAN.DEPENDENCY_MAP`, for example:
 
-## Safe generation behavior
+```json
+[
+  {"DEPENDENCY": "pyside6", "PACKAGE": "python3-pyside6"}
+]
+```
 
-- `init` refuses to overwrite the requested manifest.
-- `version init` refuses to overwrite an existing `.semver-forge.toml`.
-- `generate` refuses to overwrite existing generated files.
-- Generation writes text definitions only. The explicit `build` command invokes the selected native package utility; it does not install the resulting package or run generated shell recipes.
-- Review all generated definitions. Valid JSON and successful generation do not prove a package recipe is valid or secure.
-
+Arch dependencies are supplied explicitly in `TARGETS.ARCH.DEPENDS` and `MAKEDEPENDS`. This avoids false assumptions between Python distribution names, import names, and operating-system package names.
 
 ## Debian and Termux target fields
 
-The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or
-`termux`. Both profiles can be built through the official `termux-create-package` utility; the selected profile controls the installation prefix.
+The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or `termux`. The default is `debian`.
 
-- `PROFILE`: `termux` or `debian`; defaults to `debian`.
+- `PROFILE`: `debian` or `termux`.
 - `PACKAGE_NAME`: optional explicit native package name.
-- `ARCHITECTURE`: package architecture. Termux accepts `all`, `arm`,
-  `i686`, `aarch64`, or `x86_64`.
-- `INSTALLATION_PREFIX`: defaults to `/data/data/com.termux/files/usr`
-  for Termux and `/usr` for Debian. Termux's prefix cannot be overridden.
-- `FILES_DIR`: root directory for payload source paths; defaults to the
-  directory containing the manifest when building.
-- `DATA_FILES`: array of `SOURCE` and `DESTINATION` mappings, with optional
-  `FIX_PERMISSIONS`. Sources must stay inside `FILES_DIR`; destinations are
-  relative to the installation prefix and cannot contain traversal segments.
+- `ARCHITECTURE`: package architecture. Termux accepts `all`, `arm`, `i686`, `aarch64`, or `x86_64`.
+- `INSTALLATION_PREFIX`: defaults to `/usr` for Debian and `/data/data/com.termux/files/usr` for Termux. Termux's prefix cannot be overridden.
+- `FILES_DIR`: root directory for payload source paths; defaults to the directory containing the manifest when building.
+- `DATA_FILES`: array of `SOURCE` and `DESTINATION` mappings, with optional `FIX_PERMISSIONS` (defaults to `true`). Sources must stay inside `FILES_DIR`; nested symlinks escaping that root are rejected and in-root symlinks are preserved. Destinations are relative to the installation prefix. Permission normalization sets directories and executable files to `0755`, and regular files to `0644`.
+- `DEPENDENCY_MAP`: explicit mapping from canonical dependency identifiers to native package names.
 - `PRIORITY`: Debian package priority, defaulting to `optional`.
 
-Runtime dependency identifiers still require explicit mappings through
-`DEPENDENCY_MAP`. The mapped values must be package names from the target
-repository, not Python import names or guessed package names.
+Debian builds also copy supported maintainer/control files (`conffiles`, `config`, `triggers`, `preinst`, `postinst`, `prerm`, `postrm`, `templates`, `shlibs`, and `symbols`) from the root of `FILES_DIR` into the package's `DEBIAN` directory. Such files must be regular files, not symlinks.\n\n## Arch Linux target fields
+
+The Arch backend generates a PKGBUILD and can build a native package with makepkg. Its target-specific fields include:
+
+- PACKAGE_NAME, ARCHITECTURE, and RELEASE for native package identity.
+- DEPENDS, MAKEDEPENDS, OPTDEPENDS, CONFLICTS, PROVIDES, REPLACES, and GROUPS for pacman metadata.
+- SOURCES and SHA256SUMS for makepkg source inputs. SHA256SUMS must have one SHA-256 digest or SKIP entry per source. Prefer real digests; SKIP disables source integrity verification.
+- PREPARE_COMMANDS, BUILD_COMMANDS, CHECK_COMMANDS, and PACKAGE_COMMANDS for explicit PKGBUILD function bodies. These are trusted shell code and execute during makepkg builds.
+- FILES_DIR and DATA_FILES for local payload staging. SOURCE paths must remain inside FILES_DIR; DESTINATION paths are relative to the package filesystem root. FIX_PERMISSIONS defaults to true. STAGE_ONLY stages source material for a build command without automatically copying it into the final package.
+- EXCLUDE for additional build-time path patterns. Common VCS directories, Python bytecode/caches, virtual environments, and build output are excluded by default.
+- BACKUP for configuration paths relative to the package filesystem root. Pacman uses this metadata to preserve modified configuration during upgrades and removals.
+- INSTALL_HOOKS for pacman install-script functions: PRE_INSTALL, POST_INSTALL, PRE_UPGRADE, POST_UPGRADE, PRE_REMOVE, and POST_REMOVE. Each value is an array of shell commands executed as root by pacman.
+- ALPM_HOOKS for transaction hooks. Each hook defines NAME, DESCRIPTION, WHEN, OPERATION, TYPE, TARGET, and EXEC, with optional ABORT_ON_FAIL and NEEDS_TARGET flags. EXEC must be an absolute command path.
+
+The native Arch builder requires makepkg, pacman, and bsdtar and must run as an unprivileged user. It generates .SRCINFO, builds with makepkg without --syncdeps, inspects package metadata and the file list, and retains PKGBUILD, .install, ALPM hook files, .SRCINFO, and PACKAGE-NOTES.md beside the artifact. It never installs the package.
+
+The self-hosting example at examples/pkgforge-self.pkgforge.json builds pkgForge's Python wheel and installs that wheel into the package staging root. Its LICENSE value is currently "unknown" because the repository does not yet declare a project license; that must be resolved before publishing the package.
+
+## Safe generation and building
+
+- `init` refuses to overwrite the requested manifest.
+- `generate` refuses to overwrite existing generated files.
+- Generation writes text definitions only and never executes generated recipes.
+- The explicit `build` command invokes the selected native packaging tool; it does not install the resulting package.
+- Review generated definitions. Valid JSON and successful generation do not prove a package recipe is valid or secure.

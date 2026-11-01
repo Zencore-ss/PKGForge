@@ -504,17 +504,30 @@ def _copy_arch_payload(
             raise GenerationError(
                 f"TARGETS.ARCH.DATA_FILES[{index}].SOURCE must be a safe relative path"
             )
-        source = files_root if source_value == "." else files_root.joinpath(*relative_source.parts)
+        source = (
+            files_root
+            if source_value == "."
+            else files_root.joinpath(*relative_source.parts)
+        )
         if source.is_symlink():
-            raise GenerationError(f"Arch payload source may not itself be a symlink: {source_value!r}")
+            raise GenerationError(
+                f"Arch payload source may not itself be a symlink: {source_value!r}"
+            )
         try:
             resolved = source.resolve()
         except (OSError, RuntimeError) as exc:
-            raise GenerationError(f"cannot resolve Arch payload source: {source_value!r}") from exc
+            raise GenerationError(
+                f"cannot resolve Arch payload source: {source_value!r}"
+            ) from exc
         if files_root != resolved and files_root not in resolved.parents:
-            raise GenerationError(f"Arch payload source resolves outside FILES_DIR: {source_value!r}")
+            raise GenerationError(
+                f"Arch payload source resolves outside FILES_DIR: {source_value!r}"
+            )
         if not source.exists() or not (source.is_file() or source.is_dir()):
-            raise GenerationError(f"Arch payload source does not exist or is not a file/directory: {source}")
+            raise GenerationError(
+                "Arch payload source does not exist or is not a file/directory: "
+                f"{source}"
+            )
 
         destination = item["DESTINATION"]
         dest_path = PurePosixPath(destination)

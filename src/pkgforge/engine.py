@@ -637,7 +637,14 @@ def build_arch(
 
     with tempfile.TemporaryDirectory(prefix=".pkgforge-arch-") as workspace_name:
         workspace = Path(workspace_name)
-        ArchBackend().generate(manifest, workspace)
+        generated_files = ArchBackend().generate(manifest, workspace)
+        generated_names = [path.name for path in generated_files] + [".SRCINFO"]
+        existing_generated = [name for name in generated_names if (output / name).exists()]
+        if existing_generated:
+            raise GenerationError(
+                "refusing to overwrite generated Arch packaging file(s): "
+                + ", ".join(existing_generated)
+            )
         if data_files:
             _copy_arch_payload(
                 files_root, workspace / "payload", data_files, output, target.get("EXCLUDE", [])
@@ -695,6 +702,8 @@ def build_arch(
         }
         missing = []
         for item in data_files:
+            if item.get("STAGE_ONLY", False):
+                continue
             destination = item["DESTINATION"].strip("/")
             if not any(
                 path == destination or path.startswith(destination.rstrip("/") + "/")
@@ -710,4 +719,6 @@ def build_arch(
         if artifact.exists():
             raise GenerationError(f"refusing to overwrite existing package: {artifact}")
         shutil.copy2(built, artifact)
+        for generated_file in [*generated_files, workspace / ".SRCINFO"]:
+            shutil.copy2(generated_file, output / generated_file.name)
         return artifact

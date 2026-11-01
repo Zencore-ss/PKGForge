@@ -22,3 +22,7 @@ jobs:
       - run: pytest
       - run: ruff check .
       - run: mypy src
+      - run: pkgforge --version
+      - run: pkgforge validate examples/debian.pkgforge.json
+      - run: python -m build
+      - run: python -m twine check dist/*

@@ -1,0 +1,80 @@
+.TH PKGFORGE 1 "November 2026" "pkgForge 1.1.0" "User Commands"
+.SH NAME
+pkgforge \- validate, generate, build, and inspect native software packages
+.SH SYNOPSIS
+.B pkgforge
+.RI [ --version ]
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+.B pkgforge
+is a packaging engine driven by a versioned JSON manifest. It validates project and target metadata, generates native packaging definitions, invokes supported native builders, and inspects package artifacts.
+.PP
+pkgForge does not calculate project versions, manage releases, install packages, or remove packages. Version management belongs to a separate tool such as SemVer Forge. Native package managers own package installation, upgrades, file tracking, dependency resolution, and removal.
+.SH COMMANDS
+.TP
+.B init PATH
+Create an example manifest at PATH. Existing files are never overwritten.
+.TP
+.B validate MANIFEST
+Validate the manifest against the bundled schema and semantic rules.
+.TP
+.B inspect MANIFEST
+Print the project name, version, build system, and enabled targets.
+.TP
+.B backends
+List installed backends and their advertised build capabilities.
+.TP
+.B doctor
+Check native packaging tools without executing them. Use
+.BR --backend
+to limit the check.
+.TP
+.B generate MANIFEST --backend NAME --output DIR
+Generate native packaging definitions without executing generated recipes.
+.TP
+.B build MANIFEST --backend debian --output DIR
+Build and inspect a Debian-family .deb package. The Debian profile uses dpkg-deb; the Termux profile uses termux-create-package.
+.TP
+.B build MANIFEST --backend arch --output DIR
+Build and inspect an Arch package using makepkg. The command must run as an unprivileged user and requires makepkg, pacman, and bsdtar.
+.SH ARCH BUILD BEHAVIOR
+The Arch builder generates PKGBUILD, optional pacman install scripts, optional ALPM transaction hooks, package notes, and .SRCINFO. It stages only declared payload mappings and excludes common VCS metadata, Python bytecode and caches, virtual environments, and build output by default.
+.PP
+The builder invokes makepkg without --syncdeps and does not install dependencies or install the resulting package. It inspects package metadata and the package file list with pacman, checks archive readability with bsdtar, and copies the verified artifact and generated packaging files into the requested output directory.
+.PP
+PKGBUILD function bodies, pacman install hooks, and ALPM hook declarations are executable package code. Review them before building or installing a package. Pacman executes install hooks as root during package transactions.
+.SH PACKAGE LIFECYCLE
+Package-owned files are tracked and removed by the native package manager. Do not write removal hooks that manually delete package-owned files or user data. Use package-manager configuration backup metadata for configuration preservation. Exclude generated caches during package staging rather than deleting them during uninstall.
+.PP
+Debian maintainer scripts and control files are supplied in the package FILES_DIR and copied into DEBIAN/. Arch install scripts and ALPM hooks are generated from the ARCH target configuration. See the package lifecycle guide for details.
+.SH FILES
+.TP
+.I pkgforge.json
+Canonical project packaging manifest.
+.TP
+.I .SRCINFO
+Generated Arch package metadata used by repository/AUR tooling.
+.TP
+.I PKGBUILD
+Generated Arch makepkg recipe.
+.TP
+.I PACKAGE-NOTES.md
+Generated package handling notes.
+.SH EXIT STATUS
+.TP
+.B 0
+The requested operation completed successfully.
+.TP
+.B 1
+A requested native toolchain is unavailable.
+.TP
+.B 2
+Manifest, generation, filesystem, or native build operation failed.
+.SH SEE ALSO
+.BR makepkg (8),
+.BR pacman (8),
+.BR dpkg-deb (1),
+.BR termux-create-package (1)
+.PP
+Project documentation: https://github.com/GR00T-User-706/pkgForge

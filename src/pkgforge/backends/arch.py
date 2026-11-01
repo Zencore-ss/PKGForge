@@ -233,20 +233,19 @@ class ArchBackend(Backend):
         for index, item in enumerate(target.get("DATA_FILES", [])):
             source = item["SOURCE"]
             destination = item["DESTINATION"]
-            source_path = f"${{startdir}}/payload/{source}"
-            destination_path = f"${{pkgdir}}/{destination}"
+            source_path = shlex.quote(source)
+            destination_path = shlex.quote(destination)
             if source == ".":
-                lines.append(f"  mkdir -p -- {shlex.quote(destination_path)}")
+                lines.append('  mkdir -p -- "$pkgdir"')
                 lines.append(
-                    f"  cp -a -- {shlex.quote(source_path + '/.')} "
-                    f"{shlex.quote(destination_path + '/')}"
+                    f'  cp -a -- "$startdir/payload/." "$pkgdir"/{destination_path}/'
                 )
             else:
+                destination_parent = shlex.quote(destination.rsplit("/", 1)[0]) if "/" in destination else ""
+                if destination_parent:
+                    lines.append(f'  mkdir -p -- "$pkgdir"/{destination_parent}')
                 lines.append(
-                    f"  mkdir -p -- {shlex.quote(destination_path.rsplit('/', 1)[0])}"
-                )
-                lines.append(
-                    f"  cp -a -- {shlex.quote(source_path)} {shlex.quote(destination_path)}"
+                    f'  cp -a -- "$startdir/payload"/{source_path} "$pkgdir"/{destination_path}'
                 )
         lines.extend(f"  {command}" for command in package_commands)
         lines.extend(["}", ""])

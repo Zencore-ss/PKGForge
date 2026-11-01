@@ -46,7 +46,25 @@ The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or `termux`.
 - `DEPENDENCY_MAP`: explicit mapping from canonical dependency identifiers to native package names.
 - `PRIORITY`: Debian package priority, defaulting to `optional`.
 
-Debian builds also copy supported maintainer/control files (`conffiles`, `config`, `triggers`, `preinst`, `postinst`, `prerm`, `postrm`, `templates`, `shlibs`, and `symbols`) from the root of `FILES_DIR` into the package's `DEBIAN` directory. Such files must be regular files, not symlinks.\n\n## Safe generation and building
+Debian builds also copy supported maintainer/control files (`conffiles`, `config`, `triggers`, `preinst`, `postinst`, `prerm`, `postrm`, `templates`, `shlibs`, and `symbols`) from the root of `FILES_DIR` into the package's `DEBIAN` directory. Such files must be regular files, not symlinks.\n\n## Arch Linux target fields
+
+The Arch backend generates a PKGBUILD and can build a native package with makepkg. Its target-specific fields include:
+
+- PACKAGE_NAME, ARCHITECTURE, and RELEASE for native package identity.
+- DEPENDS, MAKEDEPENDS, OPTDEPENDS, CONFLICTS, PROVIDES, REPLACES, and GROUPS for pacman metadata.
+- SOURCES and SHA256SUMS for makepkg source inputs. SHA256SUMS must have one SHA-256 digest or SKIP entry per source. Prefer real digests; SKIP disables source integrity verification.
+- PREPARE_COMMANDS, BUILD_COMMANDS, CHECK_COMMANDS, and PACKAGE_COMMANDS for explicit PKGBUILD function bodies. These are trusted shell code and execute during makepkg builds.
+- FILES_DIR and DATA_FILES for local payload staging. SOURCE paths must remain inside FILES_DIR; DESTINATION paths are relative to the package filesystem root. FIX_PERMISSIONS defaults to true. STAGE_ONLY stages source material for a build command without automatically copying it into the final package.
+- EXCLUDE for additional build-time path patterns. Common VCS directories, Python bytecode/caches, virtual environments, and build output are excluded by default.
+- BACKUP for configuration paths relative to the package filesystem root. Pacman uses this metadata to preserve modified configuration during upgrades and removals.
+- INSTALL_HOOKS for pacman install-script functions: PRE_INSTALL, POST_INSTALL, PRE_UPGRADE, POST_UPGRADE, PRE_REMOVE, and POST_REMOVE. Each value is an array of shell commands executed as root by pacman.
+- ALPM_HOOKS for transaction hooks. Each hook defines NAME, DESCRIPTION, WHEN, OPERATION, TYPE, TARGET, and EXEC, with optional ABORT_ON_FAIL and NEEDS_TARGET flags. EXEC must be an absolute command path.
+
+The native Arch builder requires makepkg, pacman, and bsdtar and must run as an unprivileged user. It generates .SRCINFO, builds with makepkg without --syncdeps, inspects package metadata and the file list, and retains PKGBUILD, .install, ALPM hook files, .SRCINFO, and PACKAGE-NOTES.md beside the artifact. It never installs the package.
+
+The self-hosting example at examples/pkgforge-self.pkgforge.json builds pkgForge's Python wheel and installs that wheel into the package staging root. Its LICENSE value is currently "unknown" because the repository does not yet declare a project license; that must be resolved before publishing the package.
+
+## Safe generation and building
 
 - `init` refuses to overwrite the requested manifest.
 - `generate` refuses to overwrite existing generated files.

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .engine import build_deb, check_toolchains, generate, list_backends
+from .engine import build_arch, build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
 
@@ -85,10 +85,10 @@ def _parser() -> argparse.ArgumentParser:
 
     build = sub.add_parser(
         "build",
-        help="build and inspect a Debian-family .deb package",
+        help="build and inspect a native package artifact",
     )
     build.add_argument("manifest", type=Path)
-    build.add_argument("--backend", required=True, choices=("debian",))
+    build.add_argument("--backend", required=True, choices=("debian", "arch"))
     build.add_argument("--output", required=True, type=Path)
     build.add_argument("--timeout", type=int, default=1800)
 
@@ -147,7 +147,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0 if report["AVAILABLE"] else 1
 
         if args.command == "build":
-            artifact = build_deb(args.manifest, args.output, args.timeout)
+            artifact = (
+                build_deb(args.manifest, args.output, args.timeout)
+                if args.backend == "debian"
+                else build_arch(args.manifest, args.output, args.timeout)
+            )
             print(f"Built and inspected package: {artifact}")
             return 0
 

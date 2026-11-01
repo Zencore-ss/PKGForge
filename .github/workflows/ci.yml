@@ -55,6 +55,7 @@ jobs:
               test -n "$artifact"
               pacman -U --noconfirm "$artifact"
               pacman -Ql pkgforge
+              pacman -Ql pkgforge | grep -q '__pycache__'
               command -v pkgforge
               pkgforge --version
               pkgforge_bin="$(command -v pkgforge)"
@@ -66,6 +67,7 @@ jobs:
               pacman -Q pkgforge
               pacman -R --noconfirm pkgforge
               test ! -e "$pkgforge_bin"
+              test -z "$(find /usr/lib -type d -path "*/site-packages/pkgforge/__pycache__" -print -quit)"
             '
       - uses: actions/upload-artifact@v4
         with:

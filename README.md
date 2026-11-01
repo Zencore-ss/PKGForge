@@ -29,16 +29,20 @@ pkgforge generate ./example-project/pkgforge.json --backend debian --output ./ge
 pkgforge doctor --backend debian
 pkgforge validate examples/debian.pkgforge.json
 pkgforge build examples/debian.pkgforge.json --backend debian --output ./dist
+pkgforge validate examples/pkgforge-self.pkgforge.json
+# On Arch Linux, as an unprivileged user:
+pkgforge doctor --backend arch
+pkgforge build examples/pkgforge-self.pkgforge.json --backend arch --output ./dist
 ```
 
-See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.json), and the [buildable Debian example](examples/debian.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md).
+See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/package-lifecycle.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.json), the [buildable Debian example](examples/debian.pkgforge.json), and the [pkgForge self-hosting Arch manifest](examples/pkgforge-self.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md).
 
 ## Backend implementation status
 
 | Backend | Definition generation | Native build |
 |---|---|---|
 | Debian / Termux | Debian control metadata and Termux builder manifest | Native `.deb` builds supported through `dpkg-deb` (Debian profile) and `termux-create-package` (Termux profile) |
-| Arch Linux | Starter `PKGBUILD` | Not implemented |
+| Arch Linux | `PKGBUILD`, pacman install script, ALPM hooks, package notes, `.SRCINFO` | Native `makepkg` build and artifact inspection |
 | RPM | Starter spec file | Not implemented |
 | AppImage | AppDir and AppRun scaffold | Not implemented |
 | Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
@@ -54,8 +58,40 @@ The Debian backend exposes two profiles and uses different native build paths. D
 - `pkgforge doctor [--backend NAME] [--profile debian|termux]`: detect native tools without executing them.
 - `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition files without running them.
 - `pkgforge build MANIFEST --backend debian --output DIR`: build and inspect a Debian-family package.
+- `pkgforge build MANIFEST --backend arch --output DIR`: build and inspect an Arch package using makepkg (must run as an unprivileged user).
 
 Use `pkgforge COMMAND --help` for details.
+
+
+## Arch Linux packages and lifecycle handling
+
+The Arch backend generates a native PKGBUILD, an optional package .install script, optional ALPM transaction hooks under hooks/, and PACKAGE-NOTES.md. Native builds also retain .SRCINFO in the output directory. The builder requires makepkg, pacman, and bsdtar; it refuses to run as root, does not install dependencies, does not install the resulting package, and validates package metadata and declared payload paths before returning the artifact.
+
+Example target configuration:
+
+```json
+{
+  "TARGETS": {
+    "ARCH": {
+      "ENABLED": true,
+      "PACKAGE_NAME": "exampleapp",
+      "ARCHITECTURE": "any",
+      "RELEASE": "1",
+      "DEPENDS": ["python"],
+      "MAKEDEPENDS": ["python-build"],
+      "BACKUP": ["etc/exampleapp.conf"],
+      "DATA_FILES": [
+        {"SOURCE": "bin/example", "DESTINATION": "usr/bin/example"}
+      ],
+      "INSTALL_HOOKS": {
+        "POST_INSTALL": ["systemctl daemon-reload"]
+      }
+    }
+  }
+}
+```
+
+Pacman owns installed package files. Use BACKUP for configuration preservation, install scripts for necessary transaction actions, and ALPM hooks for transaction-triggered maintenance. Do not manually delete package-owned files or user data from removal hooks. Common caches and bytecode are excluded from Arch payload staging by default; additional patterns belong in TARGETS.ARCH.EXCLUDE. See the package lifecycle guide for Debian maintainer scripts, dpkg triggers, Arch hooks, configuration handling, man pages, and service integration.
 
 ## Debian and Termux payloads
 
@@ -99,4 +135,4 @@ ruff check .
 mypy src
 ```
 
-Generation writes text definitions only. The implemented native build path currently supports Debian and Termux `.deb` packages; Arch, RPM, and AppImage are generators only. Debian builds reject payload symlinks escaping `FILES_DIR`, preserve in-root symlinks, exclude the output directory from recursive payload copies, preserve supported maintainer/control files, use bounded native-tool timeouts, refuse to overwrite existing artifacts, and never install the resulting package. Review generated recipes before using them. Project licensing has not yet been selected; do not assume a license until one is explicitly added.
+Generation writes text definitions only. The native build paths support Debian/Termux `.deb` packages and Arch `.pkg.tar.*` packages. RPM and AppImage remain generators only. Debian builds reject payload symlinks escaping `FILES_DIR`, preserve in-root symlinks, exclude the output directory from recursive payload copies, preserve supported maintainer/control files, use bounded native-tool timeouts, refuse to overwrite existing artifacts, and never install the resulting package. Review generated recipes before using them. Project licensing has not yet been selected; do not assume a license until one is explicitly added.

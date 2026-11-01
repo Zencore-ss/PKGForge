@@ -143,34 +143,69 @@ class ArchBackend(Backend):
                 raise GenerationError(f"duplicate Arch ALPM hook filename: {name}")
             hook_names.add(name)
             if not isinstance(description, str) or not description.strip() or "\n" in description:
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].DESCRIPTION is invalid")
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].DESCRIPTION is invalid"
+                )
             if when not in _ALPM_WHEN:
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].WHEN must be PreTransaction or PostTransaction")
-            if not isinstance(operation, list) or not operation or not all(item in _ALPM_OPERATIONS for item in operation):
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].OPERATION is invalid")
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].WHEN must be PreTransaction or PostTransaction"
+                )
+            if (
+                not isinstance(operation, list)
+                or not operation
+                or not all(item in _ALPM_OPERATIONS for item in operation)
+            ):
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].OPERATION is invalid"
+                )
             if hook_type not in {"Path", "Package"}:
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TYPE must be Path or Package")
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].TYPE must be Path or Package"
+                )
             if not isinstance(targets, list) or not targets or not all(
                 isinstance(item, str) and item.strip() and "\n" not in item for item in targets
             ):
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET must be a non-empty string array")
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET must be a non-empty string array"
+                )
             if hook_type == "Path" and any(
                 item.startswith("/") or ".." in Path(item).parts for item in targets
             ):
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET paths must be relative")
-            if hook_type == "Package" and not all(_ARCH_NAME.fullmatch(item) for item in targets):
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET contains an invalid package name")
-            if not isinstance(command, str) or not command.startswith("/") or "\n" in command:
-                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].EXEC must be an absolute command path")
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET paths must be relative"
+                )
+            if hook_type == "Package" and not all(
+                _ARCH_NAME.fullmatch(item) for item in targets
+            ):
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET contains an invalid package name"
+                )
+            if (
+                not isinstance(command, str)
+                or not command.startswith("/")
+                or "\n" in command
+            ):
+                raise GenerationError(
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].EXEC must be an absolute command path"
+                )
             for flag in ("ABORT_ON_FAIL", "NEEDS_TARGET"):
                 if flag in hook and type(hook[flag]) is not bool:
-                    raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].{flag} must be boolean")
-            normalized_alpm_hooks.append({
-                "NAME": name, "DESCRIPTION": description, "WHEN": when,
-                "OPERATION": operation, "TYPE": hook_type, "TARGET": targets,
-                "EXEC": command, "ABORT_ON_FAIL": hook.get("ABORT_ON_FAIL", False),
-                "NEEDS_TARGET": hook.get("NEEDS_TARGET", False),
-            })
+                    raise GenerationError(
+                        f"TARGETS.ARCH.ALPM_HOOKS[{index}].{flag} must be boolean"
+                    )
+            normalized_alpm_hooks.append(
+                {
+                    "NAME": name,
+                    "DESCRIPTION": description,
+                    "WHEN": when,
+                    "OPERATION": operation,
+                    "TYPE": hook_type,
+                    "TARGET": targets,
+                    "EXEC": command,
+                    "ABORT_ON_FAIL": hook.get("ABORT_ON_FAIL", False),
+                    "NEEDS_TARGET": hook.get("NEEDS_TARGET", False),
+                }
+            )
 
         for key, values in (
             ("DEPENDS", depends),
@@ -298,7 +333,7 @@ class ArchBackend(Backend):
                 lines.extend(f"  {command}" for command in commands)
                 lines.extend(["}", ""])
         lines.append("package() {")
-        for index, item in enumerate(target.get("DATA_FILES", [])):
+        for item in target.get("DATA_FILES", []):
             if item.get("STAGE_ONLY", False):
                 continue
             source = item["SOURCE"]
@@ -313,7 +348,11 @@ class ArchBackend(Backend):
                     f'  cp -a -- "$startdir/payload/." "$pkgdir"/{destination_path}/'
                 )
             else:
-                destination_parent = shlex.quote(destination.rsplit("/", 1)[0]) if "/" in destination else ""
+                destination_parent = (
+                    shlex.quote(destination.rsplit("/", 1)[0])
+                    if "/" in destination
+                    else ""
+                )
                 if destination_parent:
                     lines.append(f'  mkdir -p -- "$pkgdir"/{destination_parent}')
                 lines.append(
@@ -332,14 +371,19 @@ class ArchBackend(Backend):
             "",
             f"- Version: `{version}-{release}`",
             "- Package manager: pacman",
-            "- Build command: `makepkg --noconfirm --cleanbuild --nodeps` (run as an unprivileged build user)",
+            "- Build command: `makepkg --noconfirm --cleanbuild --nodeps` "
+            "(run as an unprivileged build user)",
             "- Installation and removal are performed by pacman, not pkgForge.",
             "- Package-owned files are tracked by pacman and removed by pacman.",
-            "- Configuration paths listed in `backup` are protected by pacman upgrade/removal handling.",
-            "- Python bytecode, cache directories, VCS metadata, virtual environments, and build outputs are excluded from staged payload directories by default.",
+            "- Configuration paths listed in `backup` are protected by pacman "
+            "upgrade/removal handling.",
+            "- Python bytecode, cache directories, VCS metadata, virtual environments, "
+            "and build outputs are excluded from staged payload directories by default.",
             "- No cache purge or user-data deletion hook is generated.",
-            "- Custom install hooks run as root during pacman transactions. Review every hook before installation.",
-            "- Generated build/package commands are shell code. Review them before running makepkg.",
+            "- Custom install hooks run as root during pacman transactions. "
+            "Review every hook before installation.",
+            "- Generated build/package commands are shell code. "
+            "Review them before running makepkg.",
             "",
             "## Lifecycle hooks",
             "",
@@ -347,7 +391,10 @@ class ArchBackend(Backend):
         if normalized_hooks:
             for key in _HOOKS:
                 if key in normalized_hooks:
-                    notes.append(f"- `{key.lower()}`: configured ({len(normalized_hooks[key])} command(s))")
+                    notes.append(
+                        f"- `{key.lower()}`: configured "
+                        f"({len(normalized_hooks[key])} command(s))"
+                    )
         else:
             notes.append("- No custom lifecycle hooks are configured.")
         if normalized_alpm_hooks:
@@ -365,9 +412,11 @@ class ArchBackend(Backend):
                 f"- Install: `sudo pacman -U {pkgname}-*.pkg.tar.zst`",
                 f"- Upgrade: `sudo pacman -U {pkgname}-*.pkg.tar.zst`",
                 f"- Remove: `sudo pacman -R {pkgname}`",
-                f"- Remove unused dependencies: `sudo pacman -Rns {pkgname}` (review the transaction first)",
+                f"- Remove unused dependencies: `sudo pacman -Rns {pkgname}` "
+                "(review the transaction first)",
                 "",
-                "Do not add manual deletion of package-owned files to removal hooks. Pacman owns those paths.",
+                "Do not add manual deletion of package-owned files to removal hooks. "
+                "Pacman owns those paths.",
                 "",
             ]
         )

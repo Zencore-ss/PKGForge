@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -16,7 +18,7 @@ from .errors import GenerationError
 NATIVE_TOOLCHAINS: dict[str, tuple[str, ...]] = {
     "debian": ("dpkg-deb",),
     "termux": ("termux-create-package", "dpkg-deb"),
-    "arch": ("makepkg",),
+    "arch": ("makepkg", "pacman", "bsdtar"),
     "rpm": ("rpmbuild",),
     "appimage": ("appimagetool",),
 }
@@ -30,8 +32,8 @@ def list_backends() -> list[dict[str, Any]]:
             "DESCRIPTION": backend.description,
             "SUPPORTED_PLATFORMS": list(backend.supported_platforms),
             "GENERATED_FILES": list(backend.generated_files),
-            "BUILD_SUPPORTED": backend.name == "debian",
-            "BUILD_PROFILES": ["debian", "termux"] if backend.name == "debian" else [],
+            "BUILD_SUPPORTED": backend.name in {"debian", "arch"},
+            "BUILD_PROFILES": ["debian", "termux"] if backend.name == "debian" else (["arch"] if backend.name == "arch" else []),
         }
         for backend in get_backends().values()
     ]
@@ -112,6 +114,7 @@ def _run(
     cwd: Path,
     timeout: int,
     operation: str,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     try:
         result = subprocess.run(
@@ -121,6 +124,7 @@ def _run(
             text=True,
             timeout=timeout,
             check=False,
+            env=env,
         )
     except subprocess.TimeoutExpired as exc:
         raise GenerationError(f"{operation} exceeded the {timeout}-second timeout") from exc
@@ -459,4 +463,251 @@ def build_deb(
             expected=(package, version, architecture),
             destinations=[item["DESTINATION"] for item in data_files],
         )
+        return artifact
+
+
+ARCH_DEFAULT_EXCLUDES = {
+    ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pytest_cache",
+    ".mypy_cache", ".ruff_cache", ".tox", ".nox", "build", "dist",
+    ".coverage", ".DS_Store",
+}
+
+
+def _copy_arch_payload(
+    files_root: Path,
+    staging_root: Path,
+    data_files: list[dict[str, Any]],
+    output: Path,
+    excludes: list[str],
+) -> list[str]:
+    """Stage declared Arch payload mappings, excluding common build debris."""
+    files_root = files_root.resolve()
+    staging_root.mkdir(parents=True, exist_ok=True)
+    patterns = ARCH_DEFAULT_EXCLUDES | set(excludes)
+    installed: list[str] = []
+    destinations: set[str] = set()
+
+    for index, item in enumerate(data_files):
+        source_value = item["SOURCE"]
+        relative_source = PurePosixPath(source_value)
+        if source_value != "." and (
+            relative_source.is_absolute()
+            or any(part in {"..", ""} for part in relative_source.parts)
+            or "\\" in source_value
+            or "\n" in source_value
+            or "\r" in source_value
+        ):
+            raise GenerationError(
+                f"TARGETS.ARCH.DATA_FILES[{index}].SOURCE must be a safe relative path"
+            )
+        source = files_root if source_value == "." else files_root.joinpath(*relative_source.parts)
+        if source.is_symlink():
+            raise GenerationError(f"Arch payload source may not itself be a symlink: {source_value!r}")
+        try:
+            resolved = source.resolve()
+        except (OSError, RuntimeError) as exc:
+            raise GenerationError(f"cannot resolve Arch payload source: {source_value!r}") from exc
+        if files_root != resolved and files_root not in resolved.parents:
+            raise GenerationError(f"Arch payload source resolves outside FILES_DIR: {source_value!r}")
+        if not source.exists() or not (source.is_file() or source.is_dir()):
+            raise GenerationError(f"Arch payload source does not exist or is not a file/directory: {source}")
+
+        destination = item["DESTINATION"]
+        dest_path = PurePosixPath(destination)
+        if not destination or dest_path.is_absolute() or any(
+            part in {"", ".", ".."} for part in dest_path.parts
+        ) or "\\" in destination:
+            raise GenerationError(
+                f"TARGETS.ARCH.DATA_FILES[{index}].DESTINATION must be a safe relative path"
+            )
+        if destination in destinations:
+            raise GenerationError(f"duplicate Arch payload destination: {destination}")
+        destinations.add(destination)
+
+        candidates = [source]
+        if source.is_dir():
+            candidates.extend(source.rglob("*"))
+        for candidate in candidates:
+            if candidate.is_symlink():
+                try:
+                    link_target = candidate.resolve(strict=True)
+                except (OSError, RuntimeError) as exc:
+                    raise GenerationError(f"broken Arch payload symlink: {candidate}") from exc
+                if files_root != link_target and files_root not in link_target.parents:
+                    raise GenerationError(f"Arch payload symlink escapes FILES_DIR: {candidate}")
+
+        if source_value == ".":
+            target = staging_root
+            if any(staging_root.iterdir()):
+                raise GenerationError("DATA_FILES source '.' must be the only Arch payload mapping")
+        else:
+            target = staging_root.joinpath(*relative_source.parts)
+            if target.exists() or target.is_symlink():
+                raise GenerationError(f"overlapping Arch payload source mappings: {source_value}")
+
+        def ignored(directory: str, names: list[str]) -> set[str]:
+            result: set[str] = set()
+            for name in names:
+                candidate = Path(directory) / name
+                try:
+                    relative = candidate.relative_to(files_root).as_posix()
+                    resolved_candidate = candidate.resolve()
+                except (OSError, RuntimeError, ValueError):
+                    result.add(name)
+                    continue
+                if (
+                    name in patterns
+                    or any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
+                    or resolved_candidate == output
+                    or output in resolved_candidate.parents
+                ):
+                    result.add(name)
+            return result
+
+        if source.is_dir():
+            if source_value == ".":
+                shutil.copytree(source, target, dirs_exist_ok=True, symlinks=True, ignore=ignored)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(source, target, symlinks=True, ignore=ignored)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target, follow_symlinks=False)
+
+        if item.get("FIX_PERMISSIONS", True):
+            copied = [target]
+            if target.is_dir():
+                copied.extend(target.rglob("*"))
+            for path in copied:
+                if path.is_symlink():
+                    continue
+                if path.is_dir():
+                    path.chmod(0o755)
+                else:
+                    mode = path.stat().st_mode
+                    path.chmod(0o755 if mode & 0o111 else 0o644)
+        installed.append(destination)
+
+    return installed
+
+
+def build_arch(
+    manifest_path: str | Path,
+    output_dir: str | Path,
+    timeout: int = 1800,
+) -> Path:
+    """Build and inspect one Arch package with makepkg; never install it."""
+    from .backends.arch import ArchBackend
+    from .manifest import load_manifest
+
+    manifest_file = Path(manifest_path).resolve()
+    if not manifest_file.is_file():
+        raise GenerationError(f"manifest does not exist: {manifest_file}")
+    if timeout < 1:
+        raise GenerationError("build timeout must be a positive number of seconds")
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        raise GenerationError("makepkg must not be run as root; use an unprivileged build user")
+
+    manifest = load_manifest(manifest_file)
+    target = manifest["TARGETS"].get("ARCH", {})
+    if target.get("ENABLED", True) is not True:
+        raise GenerationError("Arch backend is disabled in the manifest")
+    tools = {name: shutil.which(name) for name in ("makepkg", "pacman", "bsdtar")}
+    missing = [name for name, path in tools.items() if path is None]
+    if missing:
+        raise GenerationError("Arch build requires missing tool(s): " + ", ".join(missing))
+
+    output = Path(output_dir).resolve()
+    if output.exists() and not output.is_dir():
+        raise GenerationError(f"output path exists and is not a directory: {output}")
+    output.mkdir(parents=True, exist_ok=True)
+
+    pkgname = target.get("PACKAGE_NAME") or re.sub(
+        r"[^a-z0-9@._+-]+", "-", manifest["PROJECT"]["NAME"].lower()
+    ).strip("-")
+    pkgver = manifest["PROJECT"]["VERSION"].replace("-", "_")
+    pkgrel = str(target.get("RELEASE", "1"))
+    files_root = Path(target.get("FILES_DIR", "."))
+    if not files_root.is_absolute():
+        files_root = manifest_file.parent / files_root
+    files_root = files_root.resolve()
+    data_files = target.get("DATA_FILES", [])
+    if data_files and not files_root.is_dir():
+        raise GenerationError(f"Arch FILES_DIR does not exist or is not a directory: {files_root}")
+
+    with tempfile.TemporaryDirectory(prefix=".pkgforge-arch-") as workspace_name:
+        workspace = Path(workspace_name)
+        ArchBackend().generate(manifest, workspace)
+        if data_files:
+            _copy_arch_payload(
+                files_root, workspace / "payload", data_files, output, target.get("EXCLUDE", [])
+            )
+
+        environment = os.environ.copy()
+        environment["LC_ALL"] = "C"
+        makepkg, pacman, bsdtar = tools["makepkg"], tools["pacman"], tools["bsdtar"]
+        srcinfo = _run(
+            [makepkg, "--printsrcinfo"], cwd=workspace, timeout=min(timeout, 120),
+            operation="makepkg .SRCINFO generation", env=environment,
+        )
+        (workspace / ".SRCINFO").write_text(srcinfo.stdout, encoding="utf-8")
+        _run(
+            [makepkg, "--noconfirm", "--cleanbuild", "--nodeps", "--log"],
+            cwd=workspace, timeout=timeout, operation="makepkg Arch package build",
+            env=environment,
+        )
+
+        artifacts = [
+            path for path in workspace.glob("*.pkg.tar.*")
+            if path.name.startswith(f"{pkgname}-") and not path.name.endswith(".sig")
+        ]
+        if len(artifacts) != 1:
+            raise GenerationError(
+                "makepkg must produce exactly one package artifact; "
+                f"found {len(artifacts)} matching {pkgname!r}"
+            )
+        built = artifacts[0]
+        metadata = _run(
+            [pacman, "-Qp", "--print-format", "%n|%v|%a", str(built)],
+            cwd=workspace, timeout=60, operation="pacman package metadata inspection",
+            env=environment,
+        )
+        actual = metadata.stdout.strip().split("|")
+        expected = [pkgname, f"{pkgver}-{pkgrel}", target.get("ARCHITECTURE", "any")]
+        if actual != expected:
+            raise GenerationError(
+                f"Arch artifact metadata mismatch: expected {expected!r}, got {actual!r}"
+            )
+
+        listing = _run(
+            [pacman, "-Qlp", str(built)], cwd=workspace, timeout=60,
+            operation="pacman package file-list inspection", env=environment,
+        )
+        archive = _run(
+            [bsdtar, "-tf", str(built)], cwd=workspace, timeout=60,
+            operation="Arch package archive integrity inspection", env=environment,
+        )
+        if not archive.stdout.strip():
+            raise GenerationError("Arch package archive contains no entries")
+        listed_paths = {
+            line.split(maxsplit=1)[-1].lstrip("./")
+            for line in listing.stdout.splitlines() if line.strip()
+        }
+        missing = []
+        for item in data_files:
+            destination = item["DESTINATION"].strip("/")
+            if not any(
+                path == destination or path.startswith(destination.rstrip("/") + "/")
+                for path in listed_paths
+            ):
+                missing.append(destination)
+        if missing:
+            raise GenerationError(
+                "Arch package is missing declared payload destinations: " + ", ".join(missing)
+            )
+
+        artifact = output / built.name
+        if artifact.exists():
+            raise GenerationError(f"refusing to overwrite existing package: {artifact}")
+        shutil.copy2(built, artifact)
         return artifact

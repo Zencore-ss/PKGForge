@@ -13,6 +13,7 @@ This changelog records changes to the pkgForge project itself. Versions of packa
 - Exclude common Python bytecode/cache, VCS, virtual-environment, and build-output debris from Arch payload staging.
 - Add a self-hosting Arch package manifest that builds and installs the pkgForge Python wheel.
 - Add and package a pkgForge section-1 manual page.
+- Compile pkgForge bytecode inside Arch package staging so pacman tracks and removes the generated .pyc files.
 - Document package lifecycle ownership, maintainer scripts, configuration preservation, triggers, man pages, and service integration.
 
 ### Fixed

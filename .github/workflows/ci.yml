@@ -35,19 +35,20 @@ jobs:
       - name: Build, install, and remove pkgForge on Arch Linux
         run: |
           docker run --rm \
-            -v "$GITHUB_WORKSPACE:/src" \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
             archlinux:base-devel \
             bash -euo pipefail -c '
               pacman -Syu --noconfirm --needed \
                 python python-build python-installer python-setuptools python-jsonschema
+              cp -a /src /tmp/pkgforge-source
               useradd --create-home builder
-              chown -R builder:builder /src
+              chown -R builder:builder /tmp/pkgforge-source
               su builder -s /bin/bash -c "
-                cd /src &&
+                cd /tmp/pkgforge-source &&
                 PYTHONPATH=src python -m pkgforge.cli validate examples/pkgforge-self.pkgforge.json &&
                 PYTHONPATH=src python -m pkgforge.cli build examples/pkgforge-self.pkgforge.json --backend arch --output dist
               "
-              artifact="$(find /src/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"
+              artifact="$(find /tmp/pkgforge-source/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"
               test -n "$artifact"
               pacman -U --noconfirm "$artifact"
               test "$(pkgforge --version)" = "pkgforge 1.1.0"

@@ -54,6 +54,7 @@ jobs:
               artifact="$(find /tmp/pkgforge-source/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"
               test -n "$artifact"
               mkdir -p /usr/share/man/man1
+              sed -i '/^NoExtract.*usr\\/share\\/man\\/\\* usr\\/share\\/info\\/\\*/d' /etc/pacman.conf
               pacman -U --noconfirm "$artifact"
               pacman -Ql pkgforge
               pacman -Ql pkgforge | grep -q '__pycache__'

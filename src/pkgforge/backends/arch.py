@@ -380,7 +380,8 @@ class ArchBackend(Backend):
             "upgrade/removal handling.",
             "- Python bytecode, cache directories, VCS metadata, virtual environments, "
             "and build outputs are excluded from staged payload directories by default.",
-            "- If bytecode is required, compile it inside pkgdir during package() so pacman owns and removes those generated files.",
+            "- If bytecode is required, compile it inside pkgdir during package() "
+            "so pacman owns and removes those generated files.",
             "- No cache purge or user-data deletion hook is generated.",
             "- Custom install hooks run as root during pacman transactions. "
             "Review every hook before installation.",

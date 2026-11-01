@@ -353,6 +353,74 @@
                 }
               }
             }
+          },
+          "ALPM_HOOKS": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "NAME",
+                "DESCRIPTION",
+                "WHEN",
+                "OPERATION",
+                "TYPE",
+                "TARGET",
+                "EXEC"
+              ],
+              "properties": {
+                "NAME": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "DESCRIPTION": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "WHEN": {
+                  "enum": [
+                    "PreTransaction",
+                    "PostTransaction"
+                  ]
+                },
+                "OPERATION": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "Install",
+                      "Upgrade",
+                      "Remove"
+                    ]
+                  }
+                },
+                "TYPE": {
+                  "enum": [
+                    "Path",
+                    "Package"
+                  ]
+                },
+                "TARGET": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "EXEC": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ABORT_ON_FAIL": {
+                  "type": "boolean"
+                },
+                "NEEDS_TARGET": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         },
         "propertyNames": {

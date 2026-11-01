@@ -65,3 +65,33 @@ def test_debian_profile_builds_and_inspects_real_deb(tmp_path):
         text=True,
     ).stdout
     assert "./usr/bin/example" in contents
+
+
+@pytest.mark.skipif(shutil.which("dpkg-deb") is None, reason="dpkg-deb is unavailable")
+def test_checked_in_debian_example_builds_and_contains_payload(tmp_path):
+    from pathlib import Path
+
+    repository = Path(__file__).resolve().parents[1]
+    manifest = repository / "examples" / "debian.pkgforge.json"
+
+    artifact = build_deb(manifest, tmp_path / "dist")
+
+    assert artifact.is_file()
+    fields = subprocess.run(
+        ["dpkg-deb", "--field", str(artifact), "Package", "Version", "Architecture"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert fields == [
+        "Package: pkgforgeexample",
+        "Version: 1.0.0",
+        "Architecture: all",
+    ]
+    contents = subprocess.run(
+        ["dpkg-deb", "--contents", str(artifact)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert "./usr/share/doc/pkgforge-example/README.txt" in contents

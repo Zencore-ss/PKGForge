@@ -26,9 +26,12 @@ pkgforge init ./example-project/pkgforge.json
 pkgforge validate ./example-project/pkgforge.json
 pkgforge backends
 pkgforge generate ./example-project/pkgforge.json --backend debian --output ./generated
+pkgforge doctor --backend debian
+pkgforge validate examples/debian.pkgforge.json
+pkgforge build examples/debian.pkgforge.json --backend debian --output ./dist
 ```
 
-See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), and [the example manifest](examples/minimal.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md).
+See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.json), and the [buildable Debian example](examples/debian.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md).
 
 ## Backend implementation status
 

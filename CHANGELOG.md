@@ -4,6 +4,24 @@ All notable changes to pkgForge are documented here.
 
 This changelog records changes to the pkgForge project itself. Versions of packages built by pkgForge are recorded in those projects' own changelogs.
 
+## [1.1.0] - 2026-11-01
+
+### Added
+- Implement native Arch Linux package builds through makepkg, with pacman metadata and file-list inspection plus bsdtar archive validation.
+- Generate pacman install scripts, ALPM transaction hooks, package handling notes, and .SRCINFO.
+- Add Arch package metadata for optional dependencies, conflicts, provides, replacements, groups, backup configuration paths, source checksums, and build phases.
+- Exclude common Python bytecode/cache, VCS, virtual-environment, and build-output debris from Arch payload staging.
+- Add a self-hosting Arch package manifest that builds and installs the pkgForge Python wheel.
+- Document package lifecycle ownership, maintainer scripts, configuration preservation, triggers, man pages, and service integration.
+
+### Fixed
+- Keep package-owned file removal under native package-manager control; no generated uninstall hook deletes package files or user data.
+- Require Arch builds to run as an unprivileged user and avoid dependency installation or package installation during builds.
+
+### Validation
+- Add mocked native-tool tests for Arch build orchestration, metadata inspection, payload exclusions, and lifecycle generation.
+- Real Arch makepkg execution still requires verification on an Arch Linux build host.
+
 ## [1.0.0] - 2026-11-01
 
 ### Changed

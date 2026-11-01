@@ -207,7 +207,12 @@ def _copy_payload(
 
     for index, item in enumerate(data_files):
         source_value = item["SOURCE"]
-        source = (files_root / source_value).resolve()
+        try:
+            source = (files_root / source_value).resolve()
+        except (OSError, RuntimeError) as exc:
+            raise GenerationError(
+                f"cannot resolve package payload source: {source_value!r}"
+            ) from exc
         if files_root != source and files_root not in source.parents:
             raise GenerationError(
                 f"DATA_FILES[{index}].SOURCE resolves outside FILES_DIR: {source_value!r}"
@@ -226,7 +231,12 @@ def _copy_payload(
             candidates.extend(source.rglob("*"))
         for candidate in candidates:
             if candidate.is_symlink():
-                resolved = candidate.resolve()
+                try:
+                    resolved = candidate.resolve()
+                except (OSError, RuntimeError) as exc:
+                    raise GenerationError(
+                        f"cannot resolve payload symlink: {candidate}"
+                    ) from exc
                 if files_root != resolved and files_root not in resolved.parents:
                     raise GenerationError(
                         f"payload symlink escapes FILES_DIR: {candidate}"
@@ -292,7 +302,7 @@ def _copy_payload(
 
 DEBIAN_CONTROL_FILES = (
     "conffiles", "config", "triggers", "postinst", "postrm",
-    "preinst", "prerm", "templates", "shlibs", "symbols",
+    "preinst", "prerm", "templates", "shlibs", "symbols", "md5sums",
 )
 
 

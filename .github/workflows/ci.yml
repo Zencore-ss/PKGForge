@@ -52,6 +52,7 @@ jobs:
               test -n "$artifact"
               pacman -U --noconfirm "$artifact"
               test "$(pkgforge --version)" = "pkgforge 1.1.0"
+              test -f /usr/share/man/man1/pkgforge.1.gz
               pacman -Q pkgforge
               pacman -R --noconfirm pkgforge
               test ! -e /usr/bin/pkgforge

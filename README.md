@@ -47,7 +47,7 @@ See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/pac
 | AppImage | AppDir and AppRun scaffold | Not implemented |
 | Flatpak, Snap, Alpine, Python distributions, Windows, macOS, BSD, OCI | Planned | Not implemented |
 
-The Debian backend exposes two profiles and uses different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Arch build orchestration and artifact inspection are covered by mocked native-tool tests; a real makepkg build still needs verification on an Arch Linux host. Broader Debian release coverage and a real Termux environment build also remain outstanding. Mocked Termux subprocess tests validate orchestration, not compatibility with every Termux toolchain version.
+The Debian backend exposes two profiles and uses different native build paths. Debian stages the payload and control metadata into a temporary package root, then invokes `dpkg-deb --build`. Termux invokes the official `termux-create-package` utility. Both paths inspect the resulting archive with `dpkg-deb`. The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Arch is also exercised in a real Arch Linux base-devel container: CI builds pkgForge with makepkg, installs it with pacman, checks the CLI/manual page, and removes it with pacman. Broader Debian release coverage and a real Termux environment build also remain outstanding. Mocked Termux subprocess tests validate orchestration, not compatibility with every Termux toolchain version.
 
 ## Commands
 

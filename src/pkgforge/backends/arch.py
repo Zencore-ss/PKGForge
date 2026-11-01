@@ -143,7 +143,7 @@ class ArchBackend(Backend):
             if name in hook_names:
                 raise GenerationError(f"duplicate Arch ALPM hook filename: {name}")
             hook_names.add(name)
-            if not isinstance(description, str) or not description.strip() or "\\n" in description:
+            if not isinstance(description, str) or not description.strip() or "\n" in description:
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].DESCRIPTION is invalid")
             if when not in _ALPM_WHEN:
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].WHEN must be PreTransaction or PostTransaction")
@@ -152,10 +152,10 @@ class ArchBackend(Backend):
             if hook_type not in {"Path", "Package"}:
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TYPE must be Path or Package")
             if not isinstance(targets, list) or not targets or not all(
-                isinstance(item, str) and item.strip() and "\\n" not in item for item in targets
+                isinstance(item, str) and item.strip() and "\n" not in item for item in targets
             ):
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET must be a non-empty string array")
-            if not isinstance(command, str) or not command.startswith("/") or "\\n" in command:
+            if not isinstance(command, str) or not command.startswith("/") or "\n" in command:
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].EXEC must be an absolute command path")
             for flag in ("ABORT_ON_FAIL", "NEEDS_TARGET"):
                 if flag in hook and type(hook[flag]) is not bool:

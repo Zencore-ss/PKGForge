@@ -361,7 +361,12 @@ def build_deb(
         )
     for index, item in enumerate(data_files):
         source_value = item["SOURCE"]
-        source = (files_root / source_value).resolve()
+        try:
+            source = (files_root / source_value).resolve()
+        except (OSError, RuntimeError) as exc:
+            raise GenerationError(
+                f"cannot resolve package payload source: {source_value!r}"
+            ) from exc
         if files_root != source and files_root not in source.parents:
             raise GenerationError(
                 f"DATA_FILES[{index}].SOURCE resolves outside FILES_DIR: {source_value!r}"

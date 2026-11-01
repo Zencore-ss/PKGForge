@@ -14,8 +14,15 @@
     "ENTRY_POINT": "pkgforge"
   },
   "DEPENDENCIES": {
-    "BUILD": ["python-build", "python-installer", "python-setuptools"],
-    "RUNTIME": ["python", "python-jsonschema"],
+    "BUILD": [
+      "python-build",
+      "python-installer",
+      "python-setuptools"
+    ],
+    "RUNTIME": [
+      "python",
+      "python-jsonschema"
+    ],
     "OPTIONAL": []
   },
   "TARGETS": {
@@ -24,8 +31,15 @@
       "PACKAGE_NAME": "pkgforge",
       "ARCHITECTURE": "any",
       "RELEASE": "1",
-      "DEPENDS": ["python", "python-jsonschema"],
-      "MAKEDEPENDS": ["python-build", "python-installer", "python-setuptools"],
+      "DEPENDS": [
+        "python",
+        "python-jsonschema"
+      ],
+      "MAKEDEPENDS": [
+        "python-build",
+        "python-installer",
+        "python-setuptools"
+      ],
       "OPTDEPENDS": [],
       "SOURCES": [],
       "SHA256SUMS": [],
@@ -42,7 +56,9 @@
         "cd \"$startdir/payload\" && python -m build --wheel --no-isolation"
       ],
       "PACKAGE_COMMANDS": [
-        "python -m installer --destdir=\"$pkgdir\" \"$startdir\"/payload/dist/*.whl"
+        "python -m installer --destdir=\"$pkgdir\" \"$startdir\"/payload/dist/*.whl",
+        "install -Dm644 \"$startdir/payload/docs/man/pkgforge.1\" \"$pkgdir/usr/share/man/man1/pkgforge.1\"",
+        "gzip -n -f \"$pkgdir/usr/share/man/man1/pkgforge.1\""
       ],
       "PREPARE_COMMANDS": [],
       "CHECK_COMMANDS": [],

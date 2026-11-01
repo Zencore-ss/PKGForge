@@ -22,7 +22,7 @@ This changelog records changes to the pkgForge project itself. Versions of packa
 
 ### Validation
 - Add mocked native-tool tests for Arch build orchestration, metadata inspection, payload exclusions, and lifecycle generation.
-- Real Arch makepkg execution still requires verification on an Arch Linux build host.
+- Real Arch makepkg execution, package installation, and removal are verified in the Arch Linux CI container.
 
 ## [1.0.0] - 2026-11-01
 

@@ -18,6 +18,8 @@ _HOOKS = (
     "PRE_REMOVE",
     "POST_REMOVE",
 )
+_ALPM_WHEN = {"PreTransaction", "PostTransaction"}
+_ALPM_OPERATIONS = {"Install", "Upgrade", "Remove"}
 _ARCH_NAME = re.compile(r"^[a-z0-9@._+-]+$")
 _DEPENDENCY = re.compile(r"^[A-Za-z0-9@._+:-]+$")
 _VERSION = re.compile(r"^[A-Za-z0-9._+]+$")
@@ -119,6 +121,51 @@ class ArchBackend(Backend):
         check_commands = _string_array(target, "CHECK_COMMANDS")
         package_commands = _string_array(target, "PACKAGE_COMMANDS")
         excludes = _string_array(target, "EXCLUDE")
+        alpm_hooks = target.get("ALPM_HOOKS", [])
+        if not isinstance(alpm_hooks, list):
+            raise GenerationError("TARGETS.ARCH.ALPM_HOOKS must be an array")
+        normalized_alpm_hooks: list[dict[str, Any]] = []
+        hook_names: set[str] = set()
+        for index, hook in enumerate(alpm_hooks):
+            if not isinstance(hook, dict):
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}] must be an object")
+            name = hook.get("NAME")
+            description = hook.get("DESCRIPTION")
+            when = hook.get("WHEN")
+            operation = hook.get("OPERATION")
+            hook_type = hook.get("TYPE")
+            targets = hook.get("TARGET")
+            command = hook.get("EXEC")
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._-]+(?:\\.hook)?", name):
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].NAME is invalid")
+            if not name.endswith(".hook"):
+                name += ".hook"
+            if name in hook_names:
+                raise GenerationError(f"duplicate Arch ALPM hook filename: {name}")
+            hook_names.add(name)
+            if not isinstance(description, str) or not description.strip() or "\\n" in description:
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].DESCRIPTION is invalid")
+            if when not in _ALPM_WHEN:
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].WHEN must be PreTransaction or PostTransaction")
+            if not isinstance(operation, list) or not operation or not all(item in _ALPM_OPERATIONS for item in operation):
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].OPERATION is invalid")
+            if hook_type not in {"Path", "Package"}:
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TYPE must be Path or Package")
+            if not isinstance(targets, list) or not targets or not all(
+                isinstance(item, str) and item.strip() and "\\n" not in item for item in targets
+            ):
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET must be a non-empty string array")
+            if not isinstance(command, str) or not command.startswith("/") or "\\n" in command:
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].EXEC must be an absolute command path")
+            for flag in ("ABORT_ON_FAIL", "NEEDS_TARGET"):
+                if flag in hook and type(hook[flag]) is not bool:
+                    raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].{flag} must be boolean")
+            normalized_alpm_hooks.append({
+                "NAME": name, "DESCRIPTION": description, "WHEN": when,
+                "OPERATION": operation, "TYPE": hook_type, "TARGET": targets,
+                "EXEC": command, "ABORT_ON_FAIL": hook.get("ABORT_ON_FAIL", False),
+                "NEEDS_TARGET": hook.get("NEEDS_TARGET", False),
+            })
 
         for key, values in (
             ("DEPENDS", depends),
@@ -261,6 +308,11 @@ class ArchBackend(Backend):
                     f'  cp -a -- "$startdir/payload"/{source_path} "$pkgdir"/{destination_path}'
                 )
         lines.extend(f"  {command}" for command in package_commands)
+        for hook in normalized_alpm_hooks:
+            lines.append(
+                f'  install -Dm644 "${{startdir}}/hooks/{hook["NAME"]}" '
+                f'"${{pkgdir}}/usr/share/libalpm/hooks/{hook["NAME"]}"'
+            )
         lines.extend(["}", ""])
 
         notes = [
@@ -286,6 +338,13 @@ class ArchBackend(Backend):
                     notes.append(f"- `{key.lower()}`: configured ({len(normalized_hooks[key])} command(s))")
         else:
             notes.append("- No custom lifecycle hooks are configured.")
+        if normalized_alpm_hooks:
+            notes.extend(["", "## Pacman transaction hooks", ""])
+            for hook in normalized_alpm_hooks:
+                notes.append(
+                    f"- `{hook['NAME']}`: {hook['WHEN']} for "
+                    f"{', '.join(hook['OPERATION'])} on {', '.join(hook['TARGET'])}"
+                )
         notes.extend(
             [
                 "",
@@ -305,6 +364,26 @@ class ArchBackend(Backend):
         if normalized_hooks:
             output.append(
                 write_text(output_dir, install_name, _lifecycle_script(normalized_hooks))
+            )
+        for hook in normalized_alpm_hooks:
+            hook_text = [
+                "[Trigger]",
+                *[f"Operation = {item}" for item in hook["OPERATION"]],
+                f"Type = {hook['TYPE']}",
+                *[f"Target = {item}" for item in hook["TARGET"]],
+                "",
+                "[Action]",
+                f"Description = {hook['DESCRIPTION']}",
+                f"When = {hook['WHEN']}",
+                f"Exec = {hook['EXEC']}",
+            ]
+            if hook["ABORT_ON_FAIL"]:
+                hook_text.append("AbortOnFail")
+            if hook["NEEDS_TARGET"]:
+                hook_text.append("NeedsTargets")
+            hook_text.append("")
+            output.append(
+                write_text(output_dir, f"hooks/{hook['NAME']}", "\n".join(hook_text))
             )
         output.append(
             write_text(output_dir, "PACKAGE-NOTES.md", "\n".join(notes))

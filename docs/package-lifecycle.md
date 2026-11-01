@@ -64,7 +64,7 @@ Arch payload staging excludes common development debris by default, including:
 - `.venv/`, `venv/`, and common test/type/lint caches
 - `build/`, `dist/`, and `*.egg-info/`
 
-Additional patterns can be listed in `TARGETS.ARCH.EXCLUDE`. These are build-time exclusions. pkgForge does not generate uninstall-time cache deletion because caches created after installation are not necessarily package-owned.
+Additional patterns can be listed in `TARGETS.ARCH.EXCLUDE`. These are source-staging exclusions. If a Python package should ship precompiled bytecode, compile it inside the package staging root during the PKGBUILD package() function; the resulting .pyc files then belong to the package and pacman removes them with the package. pkgForge does not generate uninstall-time cache deletion for arbitrary runtime caches because those files are not necessarily package-owned.
 
 For Debian and Termux, keep generated caches out of the declared `DATA_FILES` payload. A future shared exclusion policy can be added without changing the native package-manager ownership model.
 

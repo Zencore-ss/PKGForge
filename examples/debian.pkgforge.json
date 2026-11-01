@@ -1,0 +1,38 @@
+{
+  "SCHEMA_VERSION": 1,
+  "PROJECT": {
+    "NAME": "PkgForgeExample",
+    "VERSION": "1.0.0",
+    "DESCRIPTION": "A minimal data-only package built with pkgForge",
+    "LICENSE": "MIT",
+    "MAINTAINER": "pkgForge Example <example@example.invalid>"
+  },
+  "BUILD": {
+    "LANGUAGE": "text",
+    "SYSTEM": "none"
+  },
+  "DEPENDENCIES": {
+    "BUILD": [],
+    "RUNTIME": [],
+    "OPTIONAL": []
+  },
+  "TARGETS": {
+    "DEBIAN": {
+      "ENABLED": true,
+      "PROFILE": "debian",
+      "ARCHITECTURE": "all",
+      "FILES_DIR": "debian-package-files",
+      "DATA_FILES": [
+        {
+          "SOURCE": "usr/share/doc/pkgforge-example/README.txt",
+          "DESTINATION": "share/doc/pkgforge-example/README.txt"
+        }
+      ]
+    }
+  },
+  "PACKAGING": {
+    "GENERATE_ONLY": false,
+    "VALIDATE_ARTIFACTS": true,
+    "OUTPUT_DIRECTORY": "dist"
+  }
+}

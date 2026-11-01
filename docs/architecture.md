@@ -16,11 +16,11 @@
 |---|---|---|
 | Debian | Debian control metadata and package staging | Native `.deb` build with `dpkg-deb`; archive metadata and payload inspection |
 | Termux | Debian control metadata and `termux-create-package` manifest | Native `.deb` build with `termux-create-package`; archive metadata and payload inspection |
-| Arch | `PKGBUILD` starter; commands are user-supplied manifest strings and never executed by pkgForge | Not implemented |
+| Arch | `PKGBUILD`, pacman `.install`, ALPM transaction hooks, package notes | Native `makepkg` build, `.SRCINFO` generation, pacman metadata/file-list inspection, archive integrity check |
 | AppImage | `AppDir/AppRun` plus scaffold instructions | Not implemented |
 | RPM | `packaging/pkgforge.spec` starter | Not implemented |
 
-The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Debian payload staging rejects escaping symlinks, preserves in-root symlinks and maintainer/control files, normalizes permissions when requested, and excludes the output directory from recursive source copies. Broader Debian release coverage and a real Termux environment build remain unverified. Mocked Termux subprocess tests validate orchestration, not compatibility with every native toolchain version.
+The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Arch build orchestration is covered by mocked native-tool tests; a real Arch Linux makepkg build still requires validation on an Arch environment. Debian payload staging rejects escaping symlinks, preserves in-root symlinks and maintainer/control files, normalizes permissions when requested, and excludes the output directory from recursive source copies. Broader Debian release coverage and a real Termux environment build remain unverified. Mocked Termux subprocess tests validate orchestration, not compatibility with every native toolchain version.
 
 ## Backend contract
 
@@ -42,4 +42,4 @@ pkgForge reads the package version from `PROJECT.VERSION` and writes it into nat
 
 ## Planned extension points
 
-Arch native builds; RPM native builds; AppImage packaging; richer dependency relationships; expanded maintainer-file support; explicit per-file mode policies; checksums, signatures, provenance, and reproducible-build verification; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends.
+RPM native builds; AppImage packaging; richer dependency relationships; expanded maintainer-file support; explicit per-file mode policies; package signing, provenance, and reproducible-build verification; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends.

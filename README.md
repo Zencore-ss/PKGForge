@@ -34,8 +34,7 @@ See [docs/manifest.md](docs/manifest.md), [the v1 schema](schema/pkgforge-v1.sch
 
 | Backend | Definition generation | Native build |
 |---|---|---|
-| Debian | Control metadata and Termux builder manifest | Implemented with `dpkg-deb` |
-| Termux | Control metadata and `termux-create-package` manifest | Implemented with `termux-create-package` plus `dpkg-deb` inspection |
+| Debian / Termux | Debian control metadata and Termux builder manifest | Native `.deb` builds supported through `dpkg-deb` (Debian profile) and `termux-create-package` (Termux profile) |
 | Arch Linux | Starter `PKGBUILD` | Not implemented |
 | RPM | Starter spec file | Not implemented |
 | AppImage | AppDir and AppRun scaffold | Not implemented |

@@ -148,7 +148,8 @@ class ArchBackend(Backend):
                 )
             if when not in _ALPM_WHEN:
                 raise GenerationError(
-                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].WHEN must be PreTransaction or PostTransaction"
+                    f"TARGETS.ARCH.ALPM_HOOKS[{index}].WHEN must be "
+                    "PreTransaction or PostTransaction"
                 )
             if (
                 not isinstance(operation, list)

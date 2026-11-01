@@ -64,6 +64,10 @@ jobs:
               find /usr -name "pkgforge.1*" -print
               test "$(pkgforge --version)" = "pkgforge 1.1.0"
               manpage="/usr/share/man/man1/pkgforge.1.gz"
+              grep -n "NoExtract" /etc/pacman.conf || true
+              ls -ld /usr/share/man /usr/share/man/man1 || true
+              ls -la /usr/share/man/man1 || true
+              stat "$manpage" || true
               test -f "$manpage"
               pacman -Q pkgforge
               pacman -R --noconfirm pkgforge

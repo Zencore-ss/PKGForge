@@ -197,7 +197,9 @@ def test_debian_control_files_are_preserved(tmp_path):
 
     _copy_debian_control_files(files_root, control_dir)
 
-    assert (control_dir / "postinst").read_text(encoding="utf-8") == script.read_text(encoding="utf-8")
+    assert (control_dir / "postinst").read_text(encoding="utf-8") == (
+        script.read_text(encoding="utf-8")
+    )
     assert (control_dir / "postinst").stat().st_mode & 0o777 == 0o755
     assert (control_dir / "conffiles").is_file()
 

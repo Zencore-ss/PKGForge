@@ -23,7 +23,7 @@ _ALPM_OPERATIONS = {"Install", "Upgrade", "Remove"}
 _ARCH_NAME = re.compile(r"^[a-z0-9][a-z0-9@._+-]*$")
 _DEPENDENCY = re.compile(r"^[A-Za-z0-9@._+-]+(?:[<>=]{1,2}[A-Za-z0-9._+-]+)?$")
 _VERSION = re.compile(r"^[A-Za-z0-9._+]+$")
-_RELEASE = re.compile(r"^[0-9]+(?:\.[0-9]+)*$")
+_RELEASE = re.compile(r"^[1-9][0-9]*$")
 _DESTINATION = re.compile(r"^[A-Za-z0-9_@.+/-]+$")
 
 
@@ -80,7 +80,7 @@ class ArchBackend(Backend):
     name = "arch"
     description = "Generate PKGBUILD, pacman lifecycle hooks, and package handling notes"
     supported_platforms = ("linux",)
-    generated_files = ("PKGBUILD", "PACKAGE-NOTES.md")
+    generated_files = ("PKGBUILD", "<pkgname>.install", "hooks/*.hook", "PACKAGE-NOTES.md")
 
     def generate(self, manifest: dict[str, Any], output_dir: Path) -> list[Path]:
         project = manifest["PROJECT"]
@@ -120,7 +120,6 @@ class ArchBackend(Backend):
         build_commands = _string_array(target, "BUILD_COMMANDS")
         check_commands = _string_array(target, "CHECK_COMMANDS")
         package_commands = _string_array(target, "PACKAGE_COMMANDS")
-        excludes = _string_array(target, "EXCLUDE")
         alpm_hooks = target.get("ALPM_HOOKS", [])
         if not isinstance(alpm_hooks, list):
             raise GenerationError("TARGETS.ARCH.ALPM_HOOKS must be an array")
@@ -155,6 +154,12 @@ class ArchBackend(Backend):
                 isinstance(item, str) and item.strip() and "\n" not in item for item in targets
             ):
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET must be a non-empty string array")
+            if hook_type == "Path" and any(
+                item.startswith("/") or ".." in Path(item).parts for item in targets
+            ):
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET paths must be relative")
+            if hook_type == "Package" and not all(_ARCH_NAME.fullmatch(item) for item in targets):
+                raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].TARGET contains an invalid package name")
             if not isinstance(command, str) or not command.startswith("/") or "\n" in command:
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].EXEC must be an absolute command path")
             for flag in ("ABORT_ON_FAIL", "NEEDS_TARGET"):

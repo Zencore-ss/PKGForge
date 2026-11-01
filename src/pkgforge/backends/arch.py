@@ -123,7 +123,6 @@ class ArchBackend(Backend):
         for key, values in (
             ("DEPENDS", depends),
             ("MAKEDEPENDS", makedepends),
-            ("OPTDEPENDS", optdepends),
             ("CONFLICTS", conflicts),
             ("PROVIDES", provides),
             ("REPLACES", replaces),
@@ -133,6 +132,12 @@ class ArchBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.ARCH.{key} contains invalid package metadata characters"
                 )
+        if not all(
+            re.fullmatch(r"[A-Za-z0-9@._+:-]+(?:: .+)?", value) for value in optdepends
+        ):
+            raise GenerationError(
+                "TARGETS.ARCH.OPTDEPENDS must use 'package: optional feature description' syntax"
+            )
 
         for index, item in enumerate(target.get("DATA_FILES", [])):
             if not isinstance(item, dict):

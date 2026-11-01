@@ -107,3 +107,111 @@ def test_debian_build_refuses_existing_artifact(tmp_path, monkeypatch):
         build_deb(manifest, output)
 
     assert existing.read_bytes() == b"keep"
+
+
+def test_payload_rejects_symlink_escaping_files_root(tmp_path):
+    from pkgforge.engine import _copy_payload
+
+    files_root = tmp_path / "files"
+    files_root.mkdir()
+    outside = tmp_path / "outside-secret"
+    outside.write_text("not package data", encoding="utf-8")
+    (files_root / "escape").symlink_to(outside)
+
+    with pytest.raises(GenerationError, match="symlink escapes FILES_DIR"):
+        _copy_payload(
+            files_root,
+            tmp_path / "stage",
+            "/usr",
+            [{"SOURCE": ".", "DESTINATION": "share/example"}],
+        )
+
+
+def test_payload_excludes_output_directory_from_directory_copy(tmp_path):
+    from pkgforge.engine import _copy_payload
+
+    files_root = tmp_path / "project"
+    (files_root / "src").mkdir(parents=True)
+    (files_root / "src" / "app.py").write_text("print('ok')", encoding="utf-8")
+    (files_root / "dist").mkdir()
+    (files_root / "dist" / "previous.deb").write_bytes(b"old artifact")
+    staging = tmp_path / "stage"
+    staging.mkdir()
+
+    _copy_payload(
+        files_root,
+        staging,
+        "/usr",
+        [{"SOURCE": ".", "DESTINATION": "share/example", "FIX_PERMISSIONS": False}],
+        excluded_path=files_root / "dist",
+    )
+
+    copied = staging / "usr" / "share" / "example"
+    assert (copied / "src" / "app.py").is_file()
+    assert not (copied / "dist").exists()
+
+
+def test_payload_permission_fix_normalizes_modes(tmp_path):
+    from pkgforge.engine import _copy_payload
+
+    files_root = tmp_path / "files"
+    files_root.mkdir()
+    executable = files_root / "run"
+    executable.write_text("#!/bin/sh\\n", encoding="utf-8")
+    executable.chmod(0o777)
+    regular = files_root / "data"
+    regular.write_text("data", encoding="utf-8")
+    regular.chmod(0o600)
+    staging = tmp_path / "stage"
+    staging.mkdir()
+
+    _copy_payload(
+        files_root,
+        staging,
+        "/usr",
+        [{"SOURCE": "run", "DESTINATION": "bin/run"}],
+    )
+    _copy_payload(
+        files_root,
+        staging,
+        "/usr",
+        [{"SOURCE": "data", "DESTINATION": "share/data"}],
+    )
+
+    assert (staging / "usr" / "bin" / "run").stat().st_mode & 0o777 == 0o755
+    assert (staging / "usr" / "share" / "data").stat().st_mode & 0o777 == 0o644
+
+
+def test_debian_control_files_are_preserved(tmp_path):
+    from pkgforge.engine import _copy_debian_control_files
+
+    files_root = tmp_path / "files"
+    files_root.mkdir()
+    script = files_root / "postinst"
+    script.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    script.chmod(0o755)
+    conffiles = files_root / "conffiles"
+    conffiles.write_text("/etc/example.conf\\n", encoding="utf-8")
+    control_dir = tmp_path / "stage" / "DEBIAN"
+    control_dir.mkdir(parents=True)
+
+    _copy_debian_control_files(files_root, control_dir)
+
+    assert (control_dir / "postinst").read_text(encoding="utf-8") == script.read_text(encoding="utf-8")
+    assert (control_dir / "postinst").stat().st_mode & 0o777 == 0o755
+    assert (control_dir / "conffiles").is_file()
+
+
+def test_debian_control_files_reject_symlinks(tmp_path):
+    from pkgforge.engine import _copy_debian_control_files
+
+    files_root = tmp_path / "files"
+    files_root.mkdir()
+    outside = tmp_path / "outside"
+    outside.write_text("unsafe", encoding="utf-8")
+    (files_root / "postinst").symlink_to(outside)
+    control_dir = tmp_path / "control"
+    control_dir.mkdir()
+
+    with pytest.raises(GenerationError, match="must be a regular file"):
+        _copy_debian_control_files(files_root, control_dir)

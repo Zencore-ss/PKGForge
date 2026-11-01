@@ -35,8 +35,9 @@ def test_debian_generates_control_file(tmp_path):
 
 def test_arch_generates_valid_line_separated_pkgbuild(tmp_path):
     written = generate(manifest(), "arch", tmp_path)
-    assert written == [tmp_path / "PKGBUILD"]
-    content = written[0].read_text(encoding="utf-8")
+    assert written == [tmp_path / "PKGBUILD", tmp_path / "PACKAGE-NOTES.md"]
+    content = (tmp_path / "PKGBUILD").read_text(encoding="utf-8")
+    assert (tmp_path / "PACKAGE-NOTES.md").is_file()
     assert "pkgname=exampleapp\npkgver=1.0.0\n" in content
     assert "build() {\n" in content
     assert "\\n" not in content
@@ -152,11 +153,14 @@ def test_toolchain_diagnostics_report_missing_tools(monkeypatch):
 
     monkeypatch.setattr(
         "pkgforge.engine.shutil.which",
-        lambda command: "/usr/bin/makepkg" if command == "makepkg" else None,
+        lambda command: f"/usr/bin/{command}" if command in {"makepkg", "pacman", "bsdtar"} else None,
     )
     report = check_toolchains("arch")
     assert report["AVAILABLE"] is True
-    assert report["BACKENDS"]["arch"]["TOOLS"]["makepkg"] == "/usr/bin/makepkg"
+    tools = report["BACKENDS"]["arch"]["TOOLS"]
+    assert tools["makepkg"] == "/usr/bin/makepkg"
+    assert tools["pacman"] == "/usr/bin/pacman"
+    assert tools["bsdtar"] == "/usr/bin/bsdtar"
 
     missing = check_toolchains("debian")
     assert missing["AVAILABLE"] is False

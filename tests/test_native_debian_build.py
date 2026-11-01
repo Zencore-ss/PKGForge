@@ -259,7 +259,7 @@ def test_arch_generator_emits_native_metadata_and_lifecycle_hooks(tmp_path):
 
     pkgbuild = (tmp_path / "PKGBUILD").read_text(encoding="utf-8")
     assert "pkgrel=2" in pkgbuild
-    assert "backup=('etc/exampleapp.conf')" in pkgbuild
+    assert "backup=(etc/exampleapp.conf)" in pkgbuild
     assert "install=exampleapp.install" in pkgbuild
     assert '"$startdir/payload"/' in pkgbuild
     assert "cp -a" in pkgbuild

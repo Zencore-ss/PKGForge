@@ -20,8 +20,8 @@ _HOOKS = (
 )
 _ALPM_WHEN = {"PreTransaction", "PostTransaction"}
 _ALPM_OPERATIONS = {"Install", "Upgrade", "Remove"}
-_ARCH_NAME = re.compile(r"^[a-z0-9@._+-]+$")
-_DEPENDENCY = re.compile(r"^[A-Za-z0-9@._+:-]+$")
+_ARCH_NAME = re.compile(r"^[a-z0-9][a-z0-9@._+-]*$")
+_DEPENDENCY = re.compile(r"^[A-Za-z0-9@._+-]+(?:[<>=]{1,2}[A-Za-z0-9._+-]+)?$")
 _VERSION = re.compile(r"^[A-Za-z0-9._+]+$")
 _RELEASE = re.compile(r"^[0-9]+(?:\.[0-9]+)*$")
 _DESTINATION = re.compile(r"^[A-Za-z0-9_@.+/-]+$")
@@ -136,7 +136,7 @@ class ArchBackend(Backend):
             hook_type = hook.get("TYPE")
             targets = hook.get("TARGET")
             command = hook.get("EXEC")
-            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._-]+(?:\\.hook)?", name):
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._-]+(?:\.hook)?", name):
                 raise GenerationError(f"TARGETS.ARCH.ALPM_HOOKS[{index}].NAME is invalid")
             if not name.endswith(".hook"):
                 name += ".hook"
@@ -194,9 +194,16 @@ class ArchBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.ARCH.DATA_FILES[{index}].SOURCE must be a non-empty string"
                 )
-            if "\n" in source or "\r" in source or source.startswith("/"):
+            source_parts = source.split("/")
+            if (
+                "\n" in source
+                or "\r" in source
+                or source.startswith("/")
+                or any(part in {"", ".."} for part in source_parts if source != ".")
+                or "\\" in source
+            ):
                 raise GenerationError(
-                    f"TARGETS.ARCH.DATA_FILES[{index}].SOURCE must be a relative path"
+                    f"TARGETS.ARCH.DATA_FILES[{index}].SOURCE must be a safe relative path"
                 )
             _validate_destination(item.get("DESTINATION", ""), index)
             if "FIX_PERMISSIONS" in item and type(item["FIX_PERMISSIONS"]) is not bool:

@@ -260,6 +260,11 @@
       "propertyNames": {
         "pattern": "^[A-Z][A-Z0-9_]*$"
       }
+    },
+    "VERSIONING": {
+      "type": "object",
+      "description": "Legacy v1 compatibility field. pkgForge accepts this metadata but does not manage versions or releases.",
+      "additionalProperties": true
     }
   }
 }

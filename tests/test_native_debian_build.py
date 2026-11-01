@@ -326,9 +326,15 @@ def test_arch_build_runs_makepkg_and_inspects_without_installing(tmp_path, monke
             artifact = cwd / "exampleapp-1.0.0-1-any.pkg.tar.zst"
             artifact.write_bytes(b"fake Arch package")
             return SimpleNamespace(returncode=0, stdout="built", stderr="")
-        if command[0].endswith("pacman") and "-Qp" in command:
+        if command[0].endswith("pacman") and "-Qip" in command:
             return SimpleNamespace(
-                returncode=0, stdout="exampleapp|1.0.0-1|any\n", stderr=""
+                returncode=0,
+                stdout=(
+                    "Name            : exampleapp\n"
+                    "Version         : 1.0.0-1\n"
+                    "Architecture    : any\n"
+                ),
+                stderr="",
             )
         if command[0].endswith("pacman") and "-Qlp" in command:
             return SimpleNamespace(

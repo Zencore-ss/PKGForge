@@ -6,7 +6,7 @@ pkgForge uses UTF-8 JSON. `SCHEMA_VERSION` identifies the supported manifest con
 
 - Object keys MUST use `UPPERCASE_SNAKE_CASE`.
 - JSON types remain meaningful: booleans are `true`/`false`, numbers are numbers, strings are quoted, and lists are arrays.
-- Required sections are `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, and `PACKAGING`. `METADATA` is optional.
+- Required sections are `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, and `PACKAGING`. `METADATA` is optional. `VERSIONING` is accepted as legacy v1 metadata for compatibility, but pkgForge does not interpret it or manage versions/releases.
 - Target-specific fields belong under the appropriate `TARGETS.<BACKEND>` object.
 - The packaged JSON Schema provides structural validation; semantic and backend checks enforce cross-field rules.
 
@@ -42,11 +42,11 @@ The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or `termux`.
 - `ARCHITECTURE`: package architecture. Termux accepts `all`, `arm`, `i686`, `aarch64`, or `x86_64`.
 - `INSTALLATION_PREFIX`: defaults to `/usr` for Debian and `/data/data/com.termux/files/usr` for Termux. Termux's prefix cannot be overridden.
 - `FILES_DIR`: root directory for payload source paths; defaults to the directory containing the manifest when building.
-- `DATA_FILES`: array of `SOURCE` and `DESTINATION` mappings, with optional `FIX_PERMISSIONS`. Sources must stay inside `FILES_DIR`; destinations are relative to the installation prefix.
+- `DATA_FILES`: array of `SOURCE` and `DESTINATION` mappings, with optional `FIX_PERMISSIONS` (defaults to `true`). Sources must stay inside `FILES_DIR`; nested symlinks escaping that root are rejected and in-root symlinks are preserved. Destinations are relative to the installation prefix. Permission normalization sets directories and executable files to `0755`, and regular files to `0644`.
 - `DEPENDENCY_MAP`: explicit mapping from canonical dependency identifiers to native package names.
 - `PRIORITY`: Debian package priority, defaulting to `optional`.
 
-## Safe generation and building
+Debian builds also copy supported maintainer/control files (`conffiles`, `config`, `triggers`, `preinst`, `postinst`, `prerm`, `postrm`, `templates`, `shlibs`, and `symbols`) from the root of `FILES_DIR` into the package's `DEBIAN` directory. Such files must be regular files, not symlinks.\n\n## Safe generation and building
 
 - `init` refuses to overwrite the requested manifest.
 - `generate` refuses to overwrite existing generated files.

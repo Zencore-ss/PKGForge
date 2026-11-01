@@ -63,11 +63,12 @@ jobs:
               pacman -Qkk pkgforge || true
               find /usr -name "pkgforge.1*" -print
               test "$(pkgforge --version)" = "pkgforge 1.1.0"
-              manpage="$(find /usr -name "pkgforge.1.gz" -print -quit)"
-              test -n "$manpage"
+              manpage="/usr/share/man/man1/pkgforge.1.gz"
+              test -f "$manpage"
               pacman -Q pkgforge
               pacman -R --noconfirm pkgforge
               test ! -e "$pkgforge_bin"
+              test ! -e "$manpage"
               test -z "$(find /usr/lib -type d -path "*/site-packages/pkgforge/__pycache__" -print -quit)"
             '
       - uses: actions/upload-artifact@v4

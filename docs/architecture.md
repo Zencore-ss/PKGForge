@@ -20,7 +20,7 @@
 | AppImage | `AppDir/AppRun` plus scaffold instructions | Not implemented |
 | RPM | `packaging/pkgforge.spec` starter | Not implemented |
 
-The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Broader Debian release coverage and a real Termux environment build remain unverified. Mocked Termux subprocess tests validate orchestration, not compatibility with every native toolchain version.
+The Debian profile is exercised with a real `dpkg-deb` build in Ubuntu CI. Debian payload staging rejects escaping symlinks, preserves in-root symlinks and maintainer/control files, normalizes permissions when requested, and excludes the output directory from recursive source copies. Broader Debian release coverage and a real Termux environment build remain unverified. Mocked Termux subprocess tests validate orchestration, not compatibility with every native toolchain version.
 
 ## Backend contract
 
@@ -42,4 +42,4 @@ pkgForge reads the package version from `PROJECT.VERSION` and writes it into nat
 
 ## Planned extension points
 
-Arch native builds; RPM native builds; AppImage packaging; richer dependency relationships; conffiles and maintainer scripts; explicit file mode and symlink handling; checksums, signatures, provenance, and reproducible-build verification; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends.
+Arch native builds; RPM native builds; AppImage packaging; richer dependency relationships; expanded maintainer-file support; explicit per-file mode policies; checksums, signatures, provenance, and reproducible-build verification; Alpine, Flatpak, Snap, Python distributions, Windows, macOS, BSD, and OCI backends.

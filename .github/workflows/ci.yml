@@ -34,8 +34,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build, install, and remove pkgForge on Arch Linux
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/arch-dist"
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$GITHUB_WORKSPACE/arch-dist:/out" \
             archlinux:base-devel \
             bash -euo pipefail -c '
               pacman -Syu --noconfirm --needed \
@@ -48,6 +50,7 @@ jobs:
                 PYTHONPATH=src python -m pkgforge.cli validate examples/pkgforge-self.pkgforge.json &&
                 PYTHONPATH=src python -m pkgforge.cli build examples/pkgforge-self.pkgforge.json --backend arch --output dist
               "
+              cp -a /tmp/pkgforge-source/dist/. /out/
               artifact="$(find /tmp/pkgforge-source/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"
               test -n "$artifact"
               pacman -U --noconfirm "$artifact"
@@ -57,3 +60,8 @@ jobs:
               pacman -R --noconfirm pkgforge
               test ! -e /usr/bin/pkgforge
             '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkgforge-arch-package
+          path: arch-dist/*
+          if-no-files-found: error

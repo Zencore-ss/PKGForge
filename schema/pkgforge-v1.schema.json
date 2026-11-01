@@ -229,6 +229,9 @@
                 },
                 "FIX_PERMISSIONS": {
                   "type": "boolean"
+                },
+                "STAGE_ONLY": {
+                  "type": "boolean"
                 }
               }
             }

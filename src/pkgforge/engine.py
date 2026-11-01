@@ -468,8 +468,8 @@ def build_deb(
 
 ARCH_DEFAULT_EXCLUDES = {
     ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pytest_cache",
-    ".mypy_cache", ".ruff_cache", ".tox", ".nox", "build", "dist",
-    ".coverage", ".DS_Store",
+    ".mypy_cache", ".ruff_cache", ".tox", ".nox", ".cache", "build", "dist",
+    ".coverage", ".DS_Store", "*.py[cod]", "*.egg-info", "*.log",
 }
 
 

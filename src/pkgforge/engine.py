@@ -197,9 +197,14 @@ def _copy_payload(
     staging_root: Path,
     prefix: str,
     data_files: list[dict[str, Any]],
+    *,
+    excluded_path: Path | None = None,
 ) -> list[str]:
     installed: list[str] = []
     prefix_path = PurePosixPath(prefix.lstrip("/"))
+    files_root = files_root.resolve()
+    excluded = excluded_path.resolve() if excluded_path is not None else None
+
     for index, item in enumerate(data_files):
         source_value = item["SOURCE"]
         source = (files_root / source_value).resolve()
@@ -215,12 +220,25 @@ def _copy_payload(
                 f"{source}"
             )
 
-        destination = PurePosixPath(item["DESTINATION"])
+        # Preserve internal symlinks, but never package a link that escapes FILES_DIR.
+        candidates = [source]
+        if source.is_dir():
+            candidates.extend(source.rglob("*"))
+        for candidate in candidates:
+            if candidate.is_symlink():
+                resolved = candidate.resolve()
+                if files_root != resolved and files_root not in resolved.parents:
+                    raise GenerationError(
+                        f"payload symlink escapes FILES_DIR: {candidate}"
+                    )
+
+        destination_value = item["DESTINATION"]
+        destination = PurePosixPath(destination_value)
         if (
             destination.is_absolute()
             or not destination.parts
             or any(part in {"", ".", ".."} for part in destination.parts)
-            or "\\" in item["DESTINATION"]
+            or "\\" in destination_value
         ):
             raise GenerationError(
                 f"DATA_FILES[{index}].DESTINATION must be a safe relative path"
@@ -232,15 +250,63 @@ def _copy_payload(
             raise GenerationError(
                 f"DATA_FILES[{index}].DESTINATION escapes the package staging directory"
             )
-        if target.exists():
+        if target.exists() or target.is_symlink():
             raise GenerationError(f"duplicate or overlapping package destination: {relative}")
         target.parent.mkdir(parents=True, exist_ok=True)
+
+        def ignore_excluded(directory: str, names: list[str]) -> set[str]:
+            if excluded is None:
+                return set()
+            base = Path(directory)
+            return {
+                name for name in names
+                if (base / name).resolve() == excluded
+            }
+
         if source.is_dir():
-            shutil.copytree(source, target)
+            shutil.copytree(
+                source,
+                target,
+                symlinks=True,
+                ignore=ignore_excluded if excluded is not None else None,
+            )
         else:
-            shutil.copy2(source, target)
+            shutil.copy2(source, target, follow_symlinks=False)
+
+        if item.get("FIX_PERMISSIONS", True):
+            copied = [target]
+            if target.is_dir():
+                copied.extend(target.rglob("*"))
+            for path in copied:
+                if path.is_symlink():
+                    continue
+                if path.is_dir():
+                    path.chmod(0o755)
+                else:
+                    mode = path.stat().st_mode
+                    path.chmod(0o755 if mode & 0o111 else 0o644)
+
         installed.append(relative.as_posix())
     return installed
+
+
+DEBIAN_CONTROL_FILES = (
+    "conffiles", "config", "triggers", "postinst", "postrm",
+    "preinst", "prerm", "templates", "shlibs", "symbols",
+)
+
+
+def _copy_debian_control_files(files_root: Path, control_dir: Path) -> None:
+    """Preserve supported maintainer/control files supplied at FILES_DIR root."""
+    for name in DEBIAN_CONTROL_FILES:
+        source = files_root / name
+        if not source.exists() and not source.is_symlink():
+            continue
+        if source.is_symlink() or not source.is_file():
+            raise GenerationError(
+                f"Debian control file must be a regular file, not a symlink or directory: {source}"
+            )
+        shutil.copy2(source, control_dir / name)
 
 
 def build_deb(
@@ -308,7 +374,7 @@ def build_deb(
     if artifact.exists():
         raise GenerationError(f"refusing to overwrite existing package: {artifact}")
 
-    with tempfile.TemporaryDirectory(prefix=".pkgforge-build-", dir=output) as workspace_name:
+    with tempfile.TemporaryDirectory(prefix=".pkgforge-build-") as workspace_name:
         workspace = Path(workspace_name)
         generated = generate(manifest, "debian", workspace)
         control_preview = next(path for path in generated if path.name == "control")
@@ -326,10 +392,10 @@ def build_deb(
                 raise GenerationError("dpkg-deb was not found on PATH")
             staging = workspace / "package-root"
             staging.mkdir()
-            installed = _copy_payload(files_root, staging, prefix, data_files)
+            installed = _copy_payload(\n                files_root, staging, prefix, data_files, excluded_path=output\n            )
             control_dir = staging / "DEBIAN"
             control_dir.mkdir()
-            shutil.copy2(control_preview, control_dir / "control")
+            shutil.copy2(control_preview, control_dir / "control")\n            _copy_debian_control_files(files_root, control_dir)
             _run(
                 [executable, "--build", "--root-owner-group", str(staging), str(artifact)],
                 cwd=output,

@@ -239,24 +239,42 @@ def test_arch_generator_emits_native_metadata_and_lifecycle_hooks(tmp_path):
                 "POST_INSTALL": ["systemctl daemon-reload"],
                 "PRE_REMOVE": ["systemctl stop exampleapp.service || true"],
             },
+            "ALPM_HOOKS": [
+                {
+                    "NAME": "exampleapp-cache",
+                    "DESCRIPTION": "Refresh the example application cache",
+                    "WHEN": "PostTransaction",
+                    "OPERATION": ["Install", "Upgrade"],
+                    "TYPE": "Path",
+                    "TARGET": ["usr/share/exampleapp/*"],
+                    "EXEC": "/usr/bin/exampleapp-cache-refresh",
+                    "NEEDS_TARGET": True,
+                }
+            ],
         }
     )
     written = ArchBackend().generate(data, tmp_path)
     paths = {path.name for path in written}
-    assert paths == {"PKGBUILD", "exampleapp.install", "PACKAGE-NOTES.md"}
+    assert paths == {"PKGBUILD", "exampleapp.install", "PACKAGE-NOTES.md", "exampleapp-cache.hook"}
 
     pkgbuild = (tmp_path / "PKGBUILD").read_text(encoding="utf-8")
     assert "pkgrel=2" in pkgbuild
     assert "backup=('etc/exampleapp.conf')" in pkgbuild
     assert "install=exampleapp.install" in pkgbuild
     assert '"$startdir/payload"/' in pkgbuild
-    assert "pacman" not in pkgbuild or "pacman" in pkgbuild
+    assert "cp -a" in pkgbuild
+    assert "pacman -U" not in pkgbuild
+    assert "usr/share/libalpm/hooks/exampleapp-cache.hook" in pkgbuild
 
     install_script = (tmp_path / "exampleapp.install").read_text(encoding="utf-8")
     assert "post_install()" in install_script
     assert "pre_remove()" in install_script
     assert "systemctl daemon-reload" in install_script
     assert "systemctl stop exampleapp.service || true" in install_script
+    alpm_hook = (tmp_path / "hooks" / "exampleapp-cache.hook").read_text(encoding="utf-8")
+    assert "When = PostTransaction" in alpm_hook
+    assert "Operation = Install" in alpm_hook
+    assert "NeedsTargets" in alpm_hook
 
 
 def test_arch_generator_rejects_unsafe_hook_commands(tmp_path):

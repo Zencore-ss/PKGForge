@@ -217,3 +217,125 @@ def test_debian_control_files_reject_symlinks(tmp_path):
 
     with pytest.raises(GenerationError, match="must be a regular file"):
         _copy_debian_control_files(files_root, control_dir)
+
+
+
+def test_arch_generator_emits_native_metadata_and_lifecycle_hooks(tmp_path):
+    from pkgforge.backends.arch import ArchBackend
+
+    data = json.loads(json.dumps(EXAMPLE))
+    data["TARGETS"]["ARCH"].update(
+        {
+            "PACKAGE_NAME": "exampleapp",
+            "RELEASE": "2",
+            "DEPENDS": ["python"],
+            "MAKEDEPENDS": ["python-build"],
+            "OPTDEPENDS": ["git: optional integration"],
+            "BACKUP": ["etc/exampleapp.conf"],
+            "DATA_FILES": [
+                {"SOURCE": "bin/example", "DESTINATION": "usr/bin/example"}
+            ],
+            "INSTALL_HOOKS": {
+                "POST_INSTALL": ["systemctl daemon-reload"],
+                "PRE_REMOVE": ["systemctl stop exampleapp.service || true"],
+            },
+        }
+    )
+    written = ArchBackend().generate(data, tmp_path)
+    paths = {path.name for path in written}
+    assert paths == {"PKGBUILD", "exampleapp.install", "PACKAGE-NOTES.md"}
+
+    pkgbuild = (tmp_path / "PKGBUILD").read_text(encoding="utf-8")
+    assert "pkgrel=2" in pkgbuild
+    assert "backup=('etc/exampleapp.conf')" in pkgbuild
+    assert "install=exampleapp.install" in pkgbuild
+    assert '"$startdir/payload"/' in pkgbuild
+    assert "pacman" not in pkgbuild or "pacman" in pkgbuild
+
+    install_script = (tmp_path / "exampleapp.install").read_text(encoding="utf-8")
+    assert "post_install()" in install_script
+    assert "pre_remove()" in install_script
+    assert "systemctl daemon-reload" in install_script
+    assert "systemctl stop exampleapp.service || true" in install_script
+
+
+def test_arch_generator_rejects_unsafe_hook_commands(tmp_path):
+    from pkgforge.backends.arch import ArchBackend
+
+    data = json.loads(json.dumps(EXAMPLE))
+    data["TARGETS"]["ARCH"]["INSTALL_HOOKS"] = {
+        "POST_INSTALL": ["echo unsafe\nrm -rf /"]
+    }
+    with pytest.raises(GenerationError, match="may not contain newlines"):
+        ArchBackend().generate(data, tmp_path)
+
+
+def test_arch_build_runs_makepkg_and_inspects_without_installing(tmp_path, monkeypatch):
+    from pkgforge.engine import build_arch
+
+    files_root = tmp_path / "payload"
+    (files_root / "share").mkdir(parents=True)
+    (files_root / "share" / "readme.txt").write_text("package payload", encoding="utf-8")
+    (files_root / "__pycache__").mkdir()
+    (files_root / "__pycache__" / "bad.pyc").write_bytes(b"cache")
+
+    data = json.loads(json.dumps(EXAMPLE))
+    data["TARGETS"]["ARCH"].update(
+        {
+            "PACKAGE_NAME": "exampleapp",
+            "FILES_DIR": "payload",
+            "DATA_FILES": [
+                {"SOURCE": ".", "DESTINATION": "usr/share/exampleapp"}
+            ],
+        }
+    )
+    manifest = tmp_path / "pkgforge.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+
+    commands = []
+
+    def fake_which(command):
+        return f"/usr/bin/{command}"
+
+    def fake_run(command, *, cwd, timeout, operation, env=None):
+        commands.append(command)
+        if command[0].endswith("makepkg") and "--printsrcinfo" in command:
+            return SimpleNamespace(returncode=0, stdout="pkgbase = exampleapp\n", stderr="")
+        if command[0].endswith("makepkg"):
+            staged = cwd / "payload"
+            assert (staged / "share" / "readme.txt").is_file()
+            assert not (staged / "__pycache__").exists()
+            artifact = cwd / "exampleapp-1.0.0-1-any.pkg.tar.zst"
+            artifact.write_bytes(b"fake Arch package")
+            return SimpleNamespace(returncode=0, stdout="built", stderr="")
+        if command[0].endswith("pacman") and "-Qp" in command:
+            return SimpleNamespace(
+                returncode=0, stdout="exampleapp|1.0.0-1|any\n", stderr=""
+            )
+        if command[0].endswith("pacman") and "-Qlp" in command:
+            return SimpleNamespace(
+                returncode=0,
+                stdout="exampleapp usr/share/exampleapp/readme.txt\n",
+                stderr="",
+            )
+        if command[0].endswith("bsdtar"):
+            return SimpleNamespace(
+                returncode=0,
+                stdout=".PKGINFO\nusr/share/exampleapp/readme.txt\n",
+                stderr="",
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    monkeypatch.setattr("pkgforge.engine.shutil.which", fake_which)
+    monkeypatch.setattr("pkgforge.engine.os.geteuid", lambda: 1000)
+    monkeypatch.setattr("pkgforge.engine._run", fake_run)
+
+    artifact = build_arch(manifest, tmp_path / "dist")
+
+    assert artifact.is_file()
+    assert artifact.name == "exampleapp-1.0.0-1-any.pkg.tar.zst"
+    assert any("--printsrcinfo" in command for command in commands)
+    build_command = next(command for command in commands if "--cleanbuild" in command)
+    assert "--nodeps" in build_command
+    assert "--syncdeps" not in build_command
+    assert not any("-U" in command for command in commands)

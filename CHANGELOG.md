@@ -12,6 +12,7 @@ This changelog records changes to the pkgForge project itself. Versions of packa
 - Add Arch package metadata for optional dependencies, conflicts, provides, replacements, groups, backup configuration paths, source checksums, and build phases.
 - Exclude common Python bytecode/cache, VCS, virtual-environment, and build-output debris from Arch payload staging.
 - Add a self-hosting Arch package manifest that builds and installs the pkgForge Python wheel.
+- Add and package a pkgForge section-1 manual page.
 - Document package lifecycle ownership, maintainer scripts, configuration preservation, triggers, man pages, and service integration.
 
 ### Fixed

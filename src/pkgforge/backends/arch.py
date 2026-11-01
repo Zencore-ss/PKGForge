@@ -156,6 +156,10 @@ class ArchBackend(Backend):
                 raise GenerationError(
                     f"TARGETS.ARCH.DATA_FILES[{index}].FIX_PERMISSIONS must be boolean"
                 )
+            if "STAGE_ONLY" in item and type(item["STAGE_ONLY"]) is not bool:
+                raise GenerationError(
+                    f"TARGETS.ARCH.DATA_FILES[{index}].STAGE_ONLY must be boolean"
+                )
 
         hooks = target.get("INSTALL_HOOKS", {})
         if not isinstance(hooks, dict):
@@ -236,6 +240,8 @@ class ArchBackend(Backend):
                 lines.extend(["}", ""])
         lines.append("package() {")
         for index, item in enumerate(target.get("DATA_FILES", [])):
+            if item.get("STAGE_ONLY", False):
+                continue
             source = item["SOURCE"]
             destination = item["DESTINATION"]
             source_path = shlex.quote(source)

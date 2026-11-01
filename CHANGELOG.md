@@ -4,6 +4,22 @@ All notable changes to pkgForge are documented here.
 
 This changelog records changes to the pkgForge project itself. Versions of packages built by pkgForge are recorded in those projects' own changelogs.
 
+## [1.0.0] - 2026-11-01
+
+### Changed
+- Establish pkgForge as an independently usable packaging engine, with version lifecycle responsibilities kept outside the package manifest and CLI.
+- Preserve optional legacy VERSIONING manifest metadata for schema v1 compatibility without invoking or depending on a version-management engine.
+
+### Fixed
+- Reject payload symlinks that resolve outside FILES_DIR while preserving safe in-root symlinks.
+- Exclude the build output directory from directory payload copies and stage temporary build workspaces outside the payload tree.
+- Apply FIX_PERMISSIONS during Debian payload staging, defaulting to normalized package permissions.
+- Preserve supported Debian maintainer scripts and control files in the DEBIAN control directory.
+- Reject symlinked Debian maintainer/control files.
+
+### Added
+- Add regression coverage for payload symlink escapes, recursive output inclusion, permission normalization, and maintainer-file preservation.
+
 ## [0.2.0] - 2026-10-25
 
 ### Changed

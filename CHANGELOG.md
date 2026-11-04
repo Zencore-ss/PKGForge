@@ -4,6 +4,11 @@ All notable changes to pkgForge are documented here.
 
 This changelog records changes to the pkgForge project itself. Versions of packages built by pkgForge are recorded in those projects' own changelogs.
 
+## [Unreleased]
+
+### Documentation
+- Added project-specific standards for manifest authority, backend boundaries, package lifecycle safety, CLI/configuration references, and validation evidence.
+
 ## [1.1.0] - 2026-11-01
 
 ### Added

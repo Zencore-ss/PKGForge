@@ -1,0 +1,35 @@
+control:
+  Package: pkgforge
+  Version: 1.1.0
+  Architecture: all
+  Maintainer: GR00T-User-706
+  Depends: python
+  Description: |-
+    PKGforge universal software packaging engine
+     Build, generate, validate, and inspect native software packages.
+     Provides the pkgforge command-line interface.
+
+installation_prefix: /data/data/com.termux/files/usr
+deb_dir: .
+
+data_files:
+  bin/pkgforge:
+    source: packaging/termux/pkgforge
+    perm: "755"
+
+  lib/python3.14/site-packages/pkgforge:
+    source: src/pkgforge
+    source_recurse: true
+
+  share/man/man1/pkgforge.1:
+    source: docs/man/pkgforge.1
+
+  share/doc/pkgforge/README.md:
+    source: README.md
+
+  share/doc/pkgforge/CHANGELOG.md:
+    source: CHANGELOG.md
+
+  share/man/man1/pkgforge.1:
+    source: docs/man/pkgforge.1
+    perm: "644"

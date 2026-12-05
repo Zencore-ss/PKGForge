@@ -3,7 +3,9 @@ control:
   Version: 1.1.0
   Architecture: all
   Maintainer: GR00T-User-706
-  Depends: python
+  Depends:
+  - python
+  - python-jsonschema
   Description: |-
     PKGforge universal software packaging engine
      Build, generate, validate, and inspect native software packages.
@@ -20,9 +22,6 @@ data_files:
   lib/python3.14/site-packages/pkgforge:
     source: src/pkgforge
     source_recurse: true
-
-  share/man/man1/pkgforge.1:
-    source: docs/man/pkgforge.1
 
   share/doc/pkgforge/README.md:
     source: README.md

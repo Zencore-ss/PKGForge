@@ -51,7 +51,7 @@ The Debian backend exposes two profiles and uses different native build paths. D
 
 ## Commands
 
-- `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.json`) derived from the project's own files (for example `pyproject.toml`), without overwriting.
+- `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.json`) derived from the project's own files, without overwriting. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
 - `pkgforge validate MANIFEST`: validate the manifest and schema.
 - `pkgforge inspect MANIFEST`: print a concise project summary.
 - `pkgforge backends`: list generation and build capabilities.

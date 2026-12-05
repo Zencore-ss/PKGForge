@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -14,48 +15,166 @@ from .engine import build_arch, build_deb, check_toolchains, generate, list_back
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
 
-EXAMPLE: dict[str, Any] = {
-    "SCHEMA_VERSION": 1,
-    "PROJECT": {
-        "NAME": "ExampleApp",
-        "VERSION": "1.0.0",
-        "DESCRIPTION": "An example application",
-        "LICENSE": "TBD",
-        "MAINTAINER": "Example Maintainer <maintainer@example.invalid>",
-        "HOMEPAGE": "https://example.invalid",
-    },
-    "BUILD": {
-        "LANGUAGE": "python",
-        "SYSTEM": "setuptools",
-        "ENTRY_POINT": "example-app",
-    },
-    "DEPENDENCIES": {"BUILD": [], "RUNTIME": [], "OPTIONAL": []},
-    "TARGETS": {
-        "DEBIAN": {
-            "ENABLED": True,
-            "DEPENDENCY_MAP": [],
-            "SECTION": "utils",
-            "ARCHITECTURE": "all",
-        },
-        "ARCH": {
-            "ENABLED": True,
-            "ARCHITECTURE": "any",
-            "DEPENDS": [],
-            "MAKEDEPENDS": [],
-            "SOURCES": [],
-            "BUILD_COMMANDS": ["# TODO: add reviewed build command"],
-            "PACKAGE_COMMANDS": ['# TODO: install files into "$pkgdir"'],
-        },
+_PYTHON_BUILD_SYSTEMS = {
+    "setuptools.build_meta": "setuptools",
+    "flit_core.buildapi": "flit",
+    "hatchling.build": "hatch",
+    "pdm.backend": "pdm",
+    "poetry.core.masonry.api": "poetry",
+}
+
+
+def _default_targets() -> dict[str, Any]:
+    return {
+        "DEBIAN": {"ENABLED": True},
+        "ARCH": {"ENABLED": True},
         "APPIMAGE": {"ENABLED": True},
         "RPM": {"ENABLED": True, "RELEASE": "1"},
-    },
-    "PACKAGING": {
+    }
+
+
+def _default_packaging() -> dict[str, Any]:
+    return {
         "GENERATE_ONLY": True,
         "VALIDATE_ARTIFACTS": True,
         "OUTPUT_DIRECTORY": "dist",
-    },
+    }
 
-}
+
+def _license_text(license_field: Any) -> str:
+    if isinstance(license_field, str) and license_field.strip():
+        return license_field
+    if isinstance(license_field, dict):
+        text = license_field.get("text")
+        if isinstance(text, str) and text.strip():
+            return text
+        file_name = license_field.get("file")
+        if isinstance(file_name, str) and file_name.strip():
+            return f"see {file_name}"
+    return "unknown"
+
+
+def _maintainer_text(author: Any) -> str | None:
+    if isinstance(author, str) and author.strip():
+        return author
+    if isinstance(author, dict):
+        name = author.get("name")
+        email = author.get("email")
+        if isinstance(name, str) and name.strip():
+            if isinstance(email, str) and email.strip():
+                return f"{name} <{email}>"
+            return name
+    return None
+
+
+def _homepage_from_urls(urls: Any) -> str | None:
+    if not isinstance(urls, dict):
+        return None
+    for key in ("Homepage", "homepage", "Repository", "repository", "Source", "source"):
+        value = urls.get(key)
+        if isinstance(value, str) and "://" in value:
+            return value
+    return None
+
+
+def _manifest_from_pyproject(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    project = data.get("project")
+    if not isinstance(project, dict):
+        project = {}
+    name = project.get("name")
+    if not isinstance(name, str) or not name.strip():
+        name = root.name or "project"
+    version = project.get("version")
+    if not isinstance(version, str) or not version.strip():
+        version = "0.1.0"
+    description = project.get("description")
+    if not isinstance(description, str) or not description.strip():
+        description = f"{name} project"
+
+    manifest_project: dict[str, Any] = {
+        "NAME": name,
+        "VERSION": version,
+        "DESCRIPTION": description,
+        "LICENSE": _license_text(project.get("license")),
+    }
+    authors = project.get("authors")
+    if isinstance(authors, list):
+        maintainer = next(
+            (text for text in (_maintainer_text(a) for a in authors) if text), None
+        )
+        if maintainer:
+            manifest_project["MAINTAINER"] = maintainer
+    homepage = _homepage_from_urls(project.get("urls"))
+    if homepage:
+        manifest_project["HOMEPAGE"] = homepage
+
+    build_system = data.get("build-system")
+    if not isinstance(build_system, dict):
+        build_system = {}
+    backend = build_system.get("build-backend")
+    if isinstance(backend, str) and backend in _PYTHON_BUILD_SYSTEMS:
+        system = _PYTHON_BUILD_SYSTEMS[backend]
+    else:
+        system = "setuptools"
+    manifest_build: dict[str, Any] = {"LANGUAGE": "python", "SYSTEM": system}
+    scripts = project.get("scripts")
+    if isinstance(scripts, dict) and scripts:
+        manifest_build["ENTRY_POINT"] = sorted(scripts)[0]
+
+    build_requires = build_system.get("requires")
+    if not isinstance(build_requires, list):
+        build_requires = []
+    runtime = project.get("dependencies")
+    if not isinstance(runtime, list):
+        runtime = []
+    optional: list[str] = []
+    optional_dependencies = project.get("optional-dependencies")
+    if isinstance(optional_dependencies, dict):
+        for extra in optional_dependencies.values():
+            if isinstance(extra, list):
+                optional.extend(str(item) for item in extra)
+
+    return {
+        "SCHEMA_VERSION": 1,
+        "PROJECT": manifest_project,
+        "BUILD": manifest_build,
+        "DEPENDENCIES": {
+            "BUILD": [str(item) for item in build_requires],
+            "RUNTIME": [str(item) for item in runtime],
+            "OPTIONAL": optional,
+        },
+        "TARGETS": _default_targets(),
+        "PACKAGING": _default_packaging(),
+    }
+
+
+def _manifest_fallback(root: Path) -> dict[str, Any]:
+    name = root.name or "project"
+    return {
+        "SCHEMA_VERSION": 1,
+        "PROJECT": {
+            "NAME": name,
+            "VERSION": "0.1.0",
+            "DESCRIPTION": f"{name} project",
+            "LICENSE": "unknown",
+        },
+        "BUILD": {"LANGUAGE": "unknown", "SYSTEM": "unknown"},
+        "DEPENDENCIES": {"BUILD": [], "RUNTIME": [], "OPTIONAL": []},
+        "TARGETS": _default_targets(),
+        "PACKAGING": _default_packaging(),
+    }
+
+
+def derive_manifest(root: Path) -> tuple[dict[str, Any], str]:
+    """Build a manifest from the project files found under root."""
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            raise PkgForgeError(f"cannot read {pyproject}: {exc}") from exc
+        return _manifest_from_pyproject(root, data), "pyproject.toml"
+    return _manifest_fallback(root), "defaults"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -66,8 +185,17 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    init = sub.add_parser("init", help="create an example metadata file without overwriting")
-    init.add_argument("path", type=Path)
+    init = sub.add_parser(
+        "init",
+        help="create a manifest derived from project files without overwriting",
+    )
+    init.add_argument(
+        "path",
+        type=Path,
+        nargs="?",
+        default=Path("pkgforge.json"),
+        help="manifest path (default: ./pkgforge.json)",
+    )
 
     validate = sub.add_parser("validate", help="validate a JSON metadata file")
     validate.add_argument("manifest", type=Path)
@@ -111,12 +239,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "init":
             if args.path.exists():
                 raise PkgForgeError(f"refusing to overwrite existing file: {args.path}")
-            validate_manifest_data(EXAMPLE)
+            data, source = derive_manifest(args.path.parent)
+            validate_manifest_data(data)
             args.path.parent.mkdir(parents=True, exist_ok=True)
             with args.path.open("x", encoding="utf-8", newline="\n") as stream:
-                json.dump(EXAMPLE, stream, indent=2)
+                json.dump(data, stream, indent=2)
                 stream.write("\n")
-            print(f"Created {args.path}")
+            print(f"Created {args.path} (derived from {source})")
             return 0
 
         if args.command == "validate":

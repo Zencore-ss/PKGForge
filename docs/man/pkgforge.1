@@ -13,8 +13,8 @@ is a packaging engine driven by a versioned JSON manifest. It validates project 
 pkgForge does not calculate project versions, manage releases, install packages, or remove packages. Version management belongs to a separate tool such as SemVer Forge. Native package managers own package installation, upgrades, file tracking, dependency resolution, and removal.
 .SH COMMANDS
 .TP
-.B init PATH
-Create an example manifest at PATH. Existing files are never overwritten.
+.B init [ PATH ]
+Create a manifest at PATH (default ./pkgforge.json), derived from the project's own files such as pyproject.toml. Existing files are never overwritten.
 .TP
 .B validate MANIFEST
 Validate the manifest against the bundled schema and semantic rules.

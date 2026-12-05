@@ -68,3 +68,42 @@ def test_init_refuses_to_overwrite_existing_file(tmp_path):
     target.write_text("{}", encoding="utf-8")
     assert main(["init", str(target)]) == 2
     assert target.read_text(encoding="utf-8") == "{}"
+
+
+MASTER = """\
+[project]
+name = "master-app"
+version = "9.9.9"
+description = "Master config wins"
+license = "BSD-3-Clause"
+maintainer = "Master Maintainer <master@example.com>"
+homepage = "https://example.com/master"
+"""
+
+
+def test_init_prefers_master_config_over_pyproject(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
+    (tmp_path / ".forge.toml").write_text(MASTER, encoding="utf-8")
+    assert main(["init", str(tmp_path / "pkgforge.json")]) == 0
+    data = load_manifest(tmp_path / "pkgforge.json")
+    assert data["PROJECT"]["NAME"] == "master-app"
+    assert data["PROJECT"]["VERSION"] == "9.9.9"
+    assert data["PROJECT"]["DESCRIPTION"] == "Master config wins"
+    assert data["PROJECT"]["LICENSE"] == "BSD-3-Clause"
+    assert data["PROJECT"]["MAINTAINER"] == "Master Maintainer <master@example.com>"
+    assert data["PROJECT"]["HOMEPAGE"] == "https://example.com/master"
+
+
+def test_init_master_config_falls_back_for_missing_fields(tmp_path):
+    (tmp_path / ".forge.toml").write_text('[project]\nname = "only-name"\n', encoding="utf-8")
+    assert main(["init", str(tmp_path / "pkgforge.json")]) == 0
+    data = load_manifest(tmp_path / "pkgforge.json")
+    assert data["PROJECT"]["NAME"] == "only-name"
+    assert data["PROJECT"]["VERSION"] == "0.1.0"
+    assert data["PROJECT"]["LICENSE"] == "unknown"
+
+
+def test_init_rejects_invalid_master_config(tmp_path):
+    (tmp_path / ".forge.toml").write_text("[project\nname = ", encoding="utf-8")
+    assert main(["init", str(tmp_path / "pkgforge.json")]) == 2
+    assert not (tmp_path / "pkgforge.json").exists()

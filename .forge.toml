@@ -1,0 +1,9 @@
+# Master config shared by all forges (ProForge, pkgForge, SemVer Forge, ...).
+# Lives at the project root; each forge keeps its own config for forge-specific
+# settings. Edit the [project] table to change shared package metadata.
+[project]
+name = "pkgforge"
+description = "Extensible cross-platform software packaging engine"
+license = "unknown"
+maintainer = "GR00T-User-706"
+homepage = "https://github.com/Zencore-ss/PKGForge"

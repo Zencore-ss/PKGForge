@@ -22,10 +22,10 @@ Requires Python 3.11 or newer.
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[dev]'
-pkgforge init ./example-project/pkgforge.json
-pkgforge validate ./example-project/pkgforge.json
+pkgforge init
+pkgforge validate ./pkgforge.json
 pkgforge backends
-pkgforge generate ./example-project/pkgforge.json --backend debian --output ./generated
+pkgforge generate ./pkgforge.json --backend debian --output ./generated
 pkgforge doctor --backend debian
 pkgforge validate examples/debian.pkgforge.json
 pkgforge build examples/debian.pkgforge.json --backend debian --output ./dist
@@ -51,7 +51,7 @@ The Debian backend exposes two profiles and uses different native build paths. D
 
 ## Commands
 
-- `pkgforge init PATH`: create an example manifest without overwriting.
+- `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.json`) derived from the project's own files (for example `pyproject.toml`), without overwriting.
 - `pkgforge validate MANIFEST`: validate the manifest and schema.
 - `pkgforge inspect MANIFEST`: print a concise project summary.
 - `pkgforge backends`: list generation and build capabilities.

@@ -4,8 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from conftest import EXAMPLE
 
-from pkgforge.cli import EXAMPLE
 from pkgforge.engine import build_deb, check_toolchains, list_backends
 from pkgforge.errors import GenerationError
 from pkgforge.manifest import validate_manifest_data

@@ -2,10 +2,10 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import EXAMPLE
 
 from pkgforge.backends import get_backends
 from pkgforge.backends.base import write_text
-from pkgforge.cli import EXAMPLE
 from pkgforge.engine import build_deb, check_toolchains, generate
 from pkgforge.errors import GenerationError
 from pkgforge.manifest import validate_manifest_data

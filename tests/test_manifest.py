@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
-
 from conftest import EXAMPLE
+
 from pkgforge.errors import ManifestError
 from pkgforge.manifest import load_manifest, validate_manifest_data
 

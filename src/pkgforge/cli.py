@@ -14,6 +14,7 @@ from . import __version__
 from .engine import build_arch, build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
+from .master import MASTER_CONFIG_NAME, load_master_config, master_project
 
 _PYTHON_BUILD_SYSTEMS = {
     "setuptools.build_meta": "setuptools",
@@ -166,15 +167,25 @@ def _manifest_fallback(root: Path) -> dict[str, Any]:
 
 
 def derive_manifest(root: Path) -> tuple[dict[str, Any], str]:
-    """Build a manifest from the project files found under root."""
+    """Build a manifest from the project files found under root.
+
+    Precedence: .forge.toml master config overlays pyproject.toml, which
+    overlays built-in defaults.
+    """
     pyproject = root / "pyproject.toml"
     if pyproject.is_file():
         try:
             data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError) as exc:
             raise PkgForgeError(f"cannot read {pyproject}: {exc}") from exc
-        return _manifest_from_pyproject(root, data), "pyproject.toml"
-    return _manifest_fallback(root), "defaults"
+        manifest, source = _manifest_from_pyproject(root, data), "pyproject.toml"
+    else:
+        manifest, source = _manifest_fallback(root), "defaults"
+    master = load_master_config(root)
+    if master is not None:
+        manifest["PROJECT"].update(master_project(master))
+        source = f"{MASTER_CONFIG_NAME} + {source}"
+    return manifest, source
 
 
 def _parser() -> argparse.ArgumentParser:

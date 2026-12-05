@@ -9,7 +9,7 @@ description = "Extensible cross-platform software packaging engine"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "GR00T-User-706" }]
-dependencies = ["ruamel.yaml>=0.18", "jsonschema>=4.23"]
+dependencies = ["jsonschema>=4.23"]
 
 [project.optional-dependencies]
 dev = [

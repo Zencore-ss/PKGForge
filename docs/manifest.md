@@ -66,7 +66,7 @@ The self-hosting example at examples/pkgforge-self.pkgforge.json builds pkgForge
 
 ## Safe generation and building
 
-- `init` refuses to overwrite the requested manifest.
+- `init` derives the manifest from the project's own files (for example `pyproject.toml`) and refuses to overwrite the requested manifest.
 - `generate` refuses to overwrite existing generated files.
 - Generation writes text definitions only and never executes generated recipes.
 - The explicit `build` command invokes the selected native packaging tool; it does not install the resulting package.

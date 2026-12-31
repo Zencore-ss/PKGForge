@@ -54,7 +54,8 @@ In TARGETS.DEBIAN, PIP_DEPENDENCIES lists pure Python packages to stage
 under lib/<package>/deps at build time. Set WHEELHOUSE to a manifest-relative
 directory to disable index access. PIP_NO_DEPS disables transitive resolution.
 Use DEPENDS for additional native dependencies. Generation only previews requirements.
-The application launcher must include the private directory in its import path.
+Set PYTHON_ENTRY_POINT to module:function and BUILD.ENTRY_POINT to the command
+name to generate a launcher that imports from lib/<package>/app and deps.
 .SH ARCH BUILD BEHAVIOR
 The Arch builder generates PKGBUILD, optional pacman install scripts, optional ALPM transaction hooks, package notes, and .SRCINFO. It stages only declared payload mappings and excludes common VCS metadata, Python bytecode and caches, virtual environments, and build output by default.
 .PP

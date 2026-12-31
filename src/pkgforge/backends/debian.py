@@ -50,6 +50,7 @@ class DebianBackend(Backend):
         "debian/control",
         "debian/termux-create-package.json",
         "debian/requirements.txt",
+        "debian/launcher",
     )
 
     def generate(self, manifest: dict[str, Any], output_dir: Path) -> list[Path]:
@@ -166,7 +167,8 @@ class DebianBackend(Backend):
             if not _valid_package_name(native):
                 raise GenerationError(f"invalid native dependency: {native!r}")
             mapped_dependencies.append(native)
-        if pip_deps:
+        entry = target.get("PYTHON_ENTRY_POINT")
+        if pip_deps or entry:
             mapped_dependencies.append("python" if profile == "termux" else "python3")
         mapped_dependencies = list(dict.fromkeys(mapped_dependencies))
 
@@ -212,6 +214,15 @@ class DebianBackend(Backend):
                 if path.is_relative_to(vendor) or vendor.is_relative_to(path):
                     raise GenerationError(f"payload overlaps pip destination: {dest}")
 
+        if entry:
+            command = manifest["BUILD"].get("ENTRY_POINT", "")
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*", command):
+                raise GenerationError("set BUILD.ENTRY_POINT to a safe command name")
+            if "bin" in data_files or f"bin/{command}" in data_files:
+                raise GenerationError(f"payload overlaps generated command: {command}")
+            if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.]*:[a-zA-Z_][a-zA-Z0-9_]*", entry):
+                raise GenerationError("PYTHON_ENTRY_POINT must be module:function")
+
         control: dict[str, Any] = {
             "Package": package,
             "Version": version,
@@ -255,4 +266,18 @@ class DebianBackend(Backend):
             written.append(write_text(
                 output_dir, "debian/requirements.txt", "\n".join(pip_deps) + "\n"
             ))
+        if entry:
+            module, function = entry.split(":")
+            python = TERMUX_PREFIX + "/bin/python" if profile == "termux" else "/usr/bin/python3"
+            launcher = write_text(output_dir, "debian/launcher", f"""#!{python} -I
+import sys
+from importlib import import_module
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent / "lib" / {package!r}
+sys.path[:0] = [str(root / "app"), str(root / "deps")]
+raise SystemExit(getattr(import_module({module!r}), {function!r})())
+""")
+            launcher.chmod(0o755)
+            written.append(launcher)
         return written

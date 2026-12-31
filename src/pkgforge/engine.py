@@ -446,10 +446,14 @@ def build_deb(
             "/data/data/com.termux/files/usr" if profile == "termux" else "/usr",
         )
 
-        vendor = None
-        vendor_dest = f"lib/{package}/deps"
+        extras: dict[str, Path] = {}
+        if target.get("PYTHON_ENTRY_POINT"):
+            command = manifest["BUILD"]["ENTRY_POINT"]
+            extras[f"bin/{command}"] = workspace / "debian/launcher"
         if target.get("PIP_DEPENDENCIES"):
-            vendor = _stage_wheels(target, manifest_file.parent, workspace, timeout)
+            extras[f"lib/{package}/deps"] = _stage_wheels(
+                target, manifest_file.parent, workspace, timeout
+            )
 
         if profile == "debian":
             executable = shutil.which("dpkg-deb")
@@ -461,10 +465,10 @@ def build_deb(
             installed = _copy_payload(
                 files_root, staging, prefix, data_files, excluded_path=output
             )
-            if vendor:
+            for destination, extra in extras.items():
                 installed.extend(_copy_payload(
-                    workspace, staging, prefix,
-                    [{"SOURCE": vendor.name, "DESTINATION": vendor_dest}],
+                    extra.parent, staging, prefix,
+                    [{"SOURCE": extra.name, "DESTINATION": destination}],
                 ))
             control_dir = staging / "DEBIAN"
             control_dir.mkdir()
@@ -502,11 +506,11 @@ def build_deb(
                     path.relative_to(payload).as_posix()
                     for path in staged.rglob("*") if path.is_file()
                 )
-        if vendor:
-            config["data_files"][vendor_dest] = {
-                "source": str(vendor), "source_recurse": True, "fix_perm": True,
+        for destination, extra in extras.items():
+            config["data_files"][destination] = {
+                "source": str(extra), "source_recurse": extra.is_dir(), "fix_perm": True,
             }
-            destinations.append(vendor_dest)
+            destinations.append(destination)
         config["files_dir"] = str(files_root)
         config["deb_dir"] = str(output)
         config["deb_name"] = artifact.name

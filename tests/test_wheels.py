@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from zipfile import ZipFile
 
 import pytest
@@ -69,13 +70,22 @@ def test_real_package_with_local_wheel(tmp_path, profile):
         wheel.writestr(f"{info}/METADATA", "Metadata-Version: 2.1\nName: demo-dep\nVersion: 1.0\n")
         wheel.writestr(f"{info}/RECORD", "demo_dep.py,,\n")
     data = wheel_project()
-    data["TARGETS"]["DEBIAN"]["PROFILE"] = profile
-    (tmp_path / "app").touch()
+    target = data["TARGETS"]["DEBIAN"]
+    target.update(PROFILE=profile, PYTHON_ENTRY_POINT="app:main")
+    target["DATA_FILES"][0]["DESTINATION"] = "lib/exampleapp/app/app.py"
+    (tmp_path / "app").write_text(
+        'import demo_dep\ndef main():\n    print(demo_dep.VERSION)\n'
+    )
     path = tmp_path / "pkgforge.json"
     path.write_text(json.dumps(data))
     artifact = build_deb(path, tmp_path / "out")
     listing = subprocess.check_output(["dpkg-deb", "-c", str(artifact)], text=True)
     assert "lib/exampleapp/deps/demo_dep.py" in listing
+    root = tmp_path / "root"
+    subprocess.run(["dpkg-deb", "-x", str(artifact), str(root)], check=True)
+    launcher = next(root.rglob("bin/example-app"))
+    assert launcher.stat().st_mode & 0o111
+    assert subprocess.check_output([sys.executable, "-IS", str(launcher)]) == b"1.0\n"
 
 
 @pytest.mark.skipif(not shutil.which("termux-create-package"), reason="requires Termux builder")

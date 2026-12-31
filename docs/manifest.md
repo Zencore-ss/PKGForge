@@ -111,3 +111,13 @@ installation prefix. Use a launcher that adds this directory to the Python
 import path. The package manager owns those files. No global pip install runs.
 Native extensions need an explicit platform package. Missing compatible wheels
 fail the build. Build for the same Python environment as the deployment target.
+
+### Optional Python command
+
+Set `TARGETS.DEBIAN.PYTHON_ENTRY_POINT = "demo.cli:main"` and
+`BUILD.ENTRY_POINT = "demo"` to generate an executable `bin/demo`.
+Map your Python source package to `lib/<package>/app/demo` with DATA_FILES.
+The launcher uses isolated Python, adds the private app and deps directories,
+and calls the named function with no arguments. The function can use sys.argv.
+Use `pkgforge build` to include the launcher. Without PYTHON_ENTRY_POINT
+you supply your own launcher. The entry point is never run during generation.

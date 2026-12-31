@@ -157,3 +157,9 @@ Generation writes text definitions only. The native build paths support Debian/T
 ## Project standards
 
 See [PROJECT_STANDARDS.md](docs/PROJECT_STANDARDS.md) for the project-specific documentation, packaging, contribution, and validation standards.
+
+### Bundling Python dependencies
+
+Under `[TARGETS.DEBIAN]`, set `PIP_DEPENDENCIES = ["tomli-w>=1.0"]` to bundle
+pure Python dependencies during `pkgforge build`. Set `WHEELHOUSE = "wheels"`
+for offline builds. See [dependency settings and launcher requirements](docs/manifest.md#python-dependencies-in-debian-and-termux-builds).

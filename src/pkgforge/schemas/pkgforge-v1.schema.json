@@ -124,6 +124,13 @@
           "ENABLED": {
             "type": "boolean"
           },
+          "PIP_DEPENDENCIES": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1}
+          },
+          "PIP_NO_DEPS": {"type": "boolean"},
+          "WHEELHOUSE": {"type": "string", "minLength": 1},
           "DEPENDENCY_MAP": {
             "type": "array",
             "items": {

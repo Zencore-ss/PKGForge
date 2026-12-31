@@ -49,6 +49,7 @@ class DebianBackend(Backend):
     generated_files = (
         "debian/control",
         "debian/termux-create-package.json",
+        "debian/requirements.txt",
     )
 
     def generate(self, manifest: dict[str, Any], output_dir: Path) -> list[Path]:
@@ -151,12 +152,22 @@ class DebianBackend(Backend):
             mappings[dependency] = package_name
 
         runtime_dependencies = manifest["DEPENDENCIES"].get("RUNTIME", [])
-        missing = [name for name in runtime_dependencies if name not in mappings]
+        pip_deps = target.get("PIP_DEPENDENCIES", [])
+        missing = [
+            name for name in runtime_dependencies if name not in mappings and name not in pip_deps
+        ]
         if missing:
             raise GenerationError(
                 "explicit Debian package mappings required for: " + ", ".join(missing)
             )
-        mapped_dependencies = [mappings[name] for name in runtime_dependencies]
+        mapped_dependencies = [mappings[n] for n in runtime_dependencies if n in mappings]
+        for native in target.get("DEPENDS", []):
+            if not _valid_package_name(native):
+                raise GenerationError(f"invalid native dependency: {native!r}")
+            mapped_dependencies.append(native)
+        if pip_deps:
+            mapped_dependencies.append("python" if profile == "termux" else "python3")
+        mapped_dependencies = list(dict.fromkeys(mapped_dependencies))
 
         files_dir = target.get("FILES_DIR", ".")
         if not isinstance(files_dir, str) or not files_dir.strip():
@@ -190,6 +201,13 @@ class DebianBackend(Backend):
             if "FIX_PERMISSIONS" in item:
                 file_record["fix_perm"] = item["FIX_PERMISSIONS"]
             data_files[destination] = file_record
+
+        if pip_deps:
+            vendor = PurePosixPath("lib", package, "deps")
+            for dest in data_files:
+                path = PurePosixPath(dest)
+                if path.is_relative_to(vendor) or vendor.is_relative_to(path):
+                    raise GenerationError(f"payload overlaps pip destination: {dest}")
 
         control: dict[str, Any] = {
             "Package": package,
@@ -229,4 +247,9 @@ class DebianBackend(Backend):
             "debian/termux-create-package.json",
             json.dumps(tool_manifest, indent=2, ensure_ascii=False) + "\n",
         )
-        return [preview, tool_config]
+        written = [preview, tool_config]
+        if pip_deps:
+            written.append(write_text(
+                output_dir, "debian/requirements.txt", "\n".join(pip_deps) + "\n"
+            ))
+        return written

@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -327,6 +328,28 @@ def _copy_debian_control_files(files_root: Path, control_dir: Path) -> None:
         shutil.copy2(source, control_dir / name)
 
 
+def _stage_wheels(
+    target: dict[str, Any], root: Path, workspace: Path, timeout: int
+) -> Path:
+    """Install only pure wheels into a disposable package payload."""
+    vendor = workspace / "deps"
+    command = [
+        sys.executable, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check",
+        "install", "--no-input", "--only-binary=:all:", "--platform", "any",
+        "--implementation", "py", "--abi", "none", "--no-compile", "--target", str(vendor),
+    ]
+    if target.get("PIP_NO_DEPS"):
+        command.append("--no-deps")
+    if target.get("WHEELHOUSE"):
+        wheels = (root / target["WHEELHOUSE"]).resolve()
+        if not wheels.is_dir():
+            raise GenerationError(f"WHEELHOUSE is not a directory: {wheels}")
+        command.extend(["--no-index", "--find-links", str(wheels)])
+    command.extend(["--", *target["PIP_DEPENDENCIES"]])
+    _run(command, cwd=workspace, timeout=timeout, operation="pip wheel staging")
+    return vendor
+
+
 def build_deb(
     manifest_path: str | Path,
     output_dir: str | Path,
@@ -411,6 +434,11 @@ def build_deb(
             "/data/data/com.termux/files/usr" if profile == "termux" else "/usr",
         )
 
+        vendor = None
+        vendor_dest = f"lib/{package}/deps"
+        if target.get("PIP_DEPENDENCIES"):
+            vendor = _stage_wheels(target, manifest_file.parent, workspace, timeout)
+
         if profile == "debian":
             executable = shutil.which("dpkg-deb")
             if executable is None:
@@ -420,6 +448,11 @@ def build_deb(
             installed = _copy_payload(
                 files_root, staging, prefix, data_files, excluded_path=output
             )
+            if vendor:
+                installed.extend(_copy_payload(
+                    workspace, staging, prefix,
+                    [{"SOURCE": vendor.name, "DESTINATION": vendor_dest}],
+                ))
             control_dir = staging / "DEBIAN"
             control_dir.mkdir()
             shutil.copy2(control_preview, control_dir / "control")
@@ -439,6 +472,12 @@ def build_deb(
             return artifact
 
         config = json.loads(config_path.read_text(encoding="utf-8"))
+        destinations = [item["DESTINATION"] for item in data_files]
+        if vendor:
+            config["data_files"][vendor_dest] = {
+                "source": str(vendor), "source_recurse": True, "fix_perm": True,
+            }
+            destinations.append(vendor_dest)
         config["files_dir"] = str(files_root)
         config["deb_dir"] = str(output)
         config["deb_name"] = artifact.name
@@ -467,7 +506,7 @@ def build_deb(
             artifact,
             output=output,
             expected=(package, version, architecture),
-            destinations=[item["DESTINATION"] for item in data_files],
+            destinations=destinations,
         )
         return artifact
 

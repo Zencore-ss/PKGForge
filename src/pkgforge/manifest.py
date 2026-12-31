@@ -138,6 +138,21 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
         if "ENABLED" in target and type(target["ENABLED"]) is not bool:
             raise _fail(f"TARGETS.{name}.ENABLED must be a boolean", source)
 
+    debian = targets.get("DEBIAN", {})
+    pip_deps = debian.get("PIP_DEPENDENCIES", [])
+    for requirement in pip_deps:
+        if not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9._,-]+\])?"
+            r"(?: *(?:===|==|!=|~=|>=|<=|>|<) *[A-Za-z0-9.*+!_-]+ *,?)*",
+            requirement,
+        ):
+            raise _fail(f"unsupported pip requirement: {requirement!r}", source)
+    if not pip_deps and (debian.get("WHEELHOUSE") or debian.get("PIP_NO_DEPS")):
+        raise _fail("WHEELHOUSE and PIP_NO_DEPS require PIP_DEPENDENCIES", source)
+    mapped = {item["DEPENDENCY"] for item in debian.get("DEPENDENCY_MAP", [])}
+    if mapped.intersection(pip_deps):
+        raise _fail("a dependency cannot use both pip and a native mapping", source)
+
     if "VERSIONING" in data and not isinstance(data["VERSIONING"], dict):
         raise _fail("VERSIONING must be a JSON object", source)
     if "METADATA" in data and not isinstance(data["METADATA"], dict):

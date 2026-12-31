@@ -73,3 +73,40 @@ The self-hosting example at examples/pkgforge-self.pkgforge.toml builds pkgForge
 - Generation writes text definitions only and never executes generated recipes.
 - The explicit `build` command invokes the selected native packaging tool; it does not install the resulting package.
 - Review generated definitions. Valid TOML and successful generation do not prove a package recipe is valid or secure.
+
+## Python dependencies in Debian and Termux builds
+
+Each runtime string must match a native DEPENDENCY_MAP entry or a PIP_DEPENDENCIES
+entry exactly, including version constraints. Never put the same requirement in
+both. The following example assumes the runtime array includes "tomli-w>=1.0".
+
+```toml
+[TARGETS.DEBIAN]
+PROFILE = "termux"
+PIP_DEPENDENCIES = ["tomli-w>=1.0"]
+WHEELHOUSE = "wheels"
+PIP_NO_DEPS = false
+DEPENDS = ["python-rpds-py"]
+```
+
+- PIP_DEPENDENCIES is an optional array of Python distribution requirements.
+  The default is empty. Names, extras and ordinary version comparisons are
+  supported. Paths, URLs, pip options and environment markers are rejected.
+  Additional entries can supply transitive dependencies.
+- WHEELHOUSE is an optional directory relative to the manifest or an absolute
+  directory. When supplied, pip searches there with the index disabled. Otherwise
+  pip can contact its index. Use a trusted directory with reviewed wheels.
+- PIP_NO_DEPS defaults to false. Setting it to true disables pip's transitive
+  dependency resolution. List all required pure Python packages explicitly and
+  use DEPENDS for native dependencies. Both options require PIP_DEPENDENCIES.
+- DEPENDS is an optional array of additional native package names, empty by
+  default. Bundling automatically adds python on Termux or python3 on Debian.
+
+Generate writes a requirements preview without contacting pip. Use pkgforge
+build to include the dependencies. Running the generated native recipe on its
+own skips this staging step. The builder requires pip in its Python environment.
+It stages platform-independent wheels under lib/<package>/deps below the
+installation prefix. Use a launcher that adds this directory to the Python
+import path. The package manager owns those files. No global pip install runs.
+Native extensions need an explicit platform package. Missing compatible wheels
+fail the build. Build for the same Python environment as the deployment target.

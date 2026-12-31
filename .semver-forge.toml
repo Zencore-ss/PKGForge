@@ -27,5 +27,5 @@ perf = "patch"
 revert = "patch"
 
 [sync]
-targets = [{ type = "shell", file = "src/pkgforge/__init__.py", key = "__version__" }]
+targets = [{ type = "shell", file = "src/pkgforge/__init__.py", key = "__version__" }, { type = "yaml", file = "packaging/termux/pkgforge.yaml", key = "control.Version" }]
 

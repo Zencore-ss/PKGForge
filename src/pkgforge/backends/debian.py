@@ -159,6 +159,7 @@ class DebianBackend(Backend):
         if missing:
             raise GenerationError(
                 "explicit Debian package mappings required for: " + ", ".join(missing)
+                + ". Set DEPENDENCY_MAP or PIP_DEPENDENCIES, or retry with --interactive."
             )
         mapped_dependencies = [mappings[n] for n in runtime_dependencies if n in mappings]
         for native in target.get("DEPENDS", []):

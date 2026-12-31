@@ -15,6 +15,7 @@ from . import __version__
 from .backends.debian import TERMUX_PREFIX
 from .engine import build_arch, build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
+from .guidance import map_dependencies
 from .manifest import load_manifest, validate_manifest_data
 from .master import MASTER_CONFIG_NAME, load_master_config, master_project
 
@@ -267,6 +268,11 @@ def _parser() -> argparse.ArgumentParser:
     gen.add_argument("--backend", help="default: auto-detect enabled target")
     gen.add_argument("--output", type=Path, help="default: manifest OUTPUT_DIRECTORY or dist")
 
+    for command in (gen, build):
+        command.add_argument(
+            "--interactive", action="store_true",
+            help="choose native or pip mappings for missing Debian dependencies for this run",
+        )
     return parser
 
 
@@ -306,6 +312,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.backend = args.backend or _select_backend(data, build=args.command == "build")
                 if args.backend == "debian" and _on_termux() and "DEBIAN" in data["TARGETS"]:
                     data["TARGETS"]["DEBIAN"].setdefault("PROFILE", "termux")
+                if args.interactive:
+                    if args.backend != "debian":
+                        raise PkgForgeError("--interactive requires the debian backend")
+                    map_dependencies(data)
+                    validate_manifest_data(data)
             if args.command in {"generate", "build"} and args.output is None:
                 directory = data["PACKAGING"].get("OUTPUT_DIRECTORY", "dist")
                 args.output = args.manifest.parent / directory
@@ -338,9 +349,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0 if report["AVAILABLE"] else 1
 
         if args.command == "build":
-            profile = "termux" if _on_termux() else "debian"
             artifact = (
-                build_deb(args.manifest, args.output, args.timeout, default_profile=profile)
+                build_deb(args.manifest, args.output, args.timeout, manifest_data=data)
                 if args.backend == "debian"
                 else build_arch(args.manifest, args.output, args.timeout)
             )

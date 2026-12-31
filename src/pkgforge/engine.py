@@ -362,10 +362,10 @@ def build_deb(
     output_dir: str | Path,
     timeout: int = 1800,
     *,
-    default_profile: str = "debian",
+    manifest_data: dict[str, Any] | None = None,
 ) -> Path:
     """Build a Debian or Termux .deb using that profile's native packaging tool."""
-    from .manifest import load_manifest
+    from .manifest import load_manifest, validate_manifest_data
 
     manifest_file = Path(manifest_path).resolve()
     if not manifest_file.is_file():
@@ -373,9 +373,12 @@ def build_deb(
     if timeout < 1:
         raise GenerationError("build timeout must be a positive number of seconds")
 
-    manifest = load_manifest(manifest_file)
+    manifest = (
+        load_manifest(manifest_file) if manifest_data is None
+        else validate_manifest_data(manifest_data, manifest_file)
+    )
     target = manifest["TARGETS"].get("DEBIAN", {})
-    profile = target.setdefault("PROFILE", default_profile)
+    profile = target.get("PROFILE", "debian")
     if profile not in {"debian", "termux"}:
         raise GenerationError("unsupported Debian package profile")
 

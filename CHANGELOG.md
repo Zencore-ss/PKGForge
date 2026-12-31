@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0]
+
+### Breaking Changes
+
+- default pkgforge init to TOML and retain legacy JSON support (d55cc1ff)
+
+### Maintenance
+
+- sync the version (17b1dfe4)
+
+
 ## [1.3.0]
 
 ### Features

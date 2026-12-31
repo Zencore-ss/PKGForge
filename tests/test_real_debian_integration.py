@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 
@@ -74,7 +75,11 @@ def test_checked_in_debian_example_builds_and_contains_payload(tmp_path):
     repository = Path(__file__).resolve().parents[1]
     manifest = repository / "examples" / "debian.pkgforge.toml"
 
-    artifact = build_deb(manifest, tmp_path / "dist")
+    previous = os.umask(0o077)
+    try:
+        artifact = build_deb(manifest, tmp_path / "dist")
+    finally:
+        os.umask(previous)
 
     assert artifact.is_file()
     fields = subprocess.run(

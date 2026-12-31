@@ -273,6 +273,13 @@ def _copy_payload(
             raise GenerationError(f"duplicate or overlapping package destination: {relative}")
         target.parent.mkdir(parents=True, exist_ok=True)
 
+        # Intermediate directories are part of the package even with a private umask.
+        for parent in target_resolved.parents:
+            if parent == staging_root.resolve():
+                break
+            if not parent.is_symlink():
+                parent.chmod(0o755)
+
         def ignore_excluded(directory: str, names: list[str]) -> set[str]:
             if excluded is None:
                 return set()
@@ -445,6 +452,7 @@ def build_deb(
                 raise GenerationError("dpkg-deb was not found on PATH")
             staging = workspace / "package-root"
             staging.mkdir()
+            staging.chmod(0o755)
             installed = _copy_payload(
                 files_root, staging, prefix, data_files, excluded_path=output
             )
@@ -455,7 +463,9 @@ def build_deb(
                 ))
             control_dir = staging / "DEBIAN"
             control_dir.mkdir()
+            control_dir.chmod(0o755)
             shutil.copy2(control_preview, control_dir / "control")
+            (control_dir / "control").chmod(0o644)
             _copy_debian_control_files(files_root, control_dir)
             _run(
                 [executable, "--build", "--root-owner-group", str(staging), str(artifact)],

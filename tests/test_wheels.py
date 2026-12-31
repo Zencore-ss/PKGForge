@@ -76,3 +76,26 @@ def test_real_package_with_local_wheel(tmp_path, profile):
     artifact = build_deb(path, tmp_path / "out")
     listing = subprocess.check_output(["dpkg-deb", "-c", str(artifact)], text=True)
     assert "lib/exampleapp/deps/demo_dep.py" in listing
+
+
+@pytest.mark.skipif(not shutil.which("termux-create-package"), reason="requires Termux builder")
+def test_termux_recursion_is_explicit_and_confined(tmp_path):
+    data = clone_example()
+    target = data["TARGETS"]["DEBIAN"]
+    item = {"SOURCE": "app", "DESTINATION": "lib/exampleapp"}
+    target.update(PROFILE="termux", FILES_DIR="payload", DATA_FILES=[item])
+    app = tmp_path / "payload/app"
+    (app / "nested").mkdir(parents=True)
+    (app / "nested/file.txt").write_text("payload")
+    path = tmp_path / "pkgforge.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(GenerationError, match="RECURSIVE"):
+        build_deb(path, tmp_path / "out")
+    item["RECURSIVE"] = True
+    path.write_text(json.dumps(data))
+    artifact = build_deb(path, tmp_path / "out")
+    listing = subprocess.check_output(["dpkg-deb", "-c", str(artifact)], text=True)
+    assert "lib/exampleapp/nested/file.txt" in listing
+    (app / "escape").symlink_to(path)
+    with pytest.raises(GenerationError, match="escapes FILES_DIR"):
+        build_deb(path, tmp_path / "another")

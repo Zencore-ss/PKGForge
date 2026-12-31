@@ -199,6 +199,8 @@ class DebianBackend(Backend):
             if destination in data_files:
                 raise GenerationError(f"duplicate package destination: {destination}")
             file_record: dict[str, Any] = {"source": source}
+            if item.get("RECURSIVE"):
+                file_record["source_recurse"] = True
             if "FIX_PERMISSIONS" in item:
                 file_record["fix_perm"] = item["FIX_PERMISSIONS"]
             data_files[destination] = file_record

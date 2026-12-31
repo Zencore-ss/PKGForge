@@ -416,6 +416,8 @@ def build_deb(
             )
         if not source.exists():
             raise GenerationError(f"package payload source does not exist: {source}")
+        if profile == "termux" and source.is_dir() and not item.get("RECURSIVE"):
+            raise GenerationError(f"set RECURSIVE = true to include directory {source_value}")
         if not (source.is_file() or source.is_dir()):
             raise GenerationError(
                 f"package payload source is not a regular file or directory: {source}"
@@ -486,6 +488,20 @@ def build_deb(
 
         config = json.loads(config_path.read_text(encoding="utf-8"))
         destinations = [item["DESTINATION"] for item in data_files]
+        directories = [
+            item for item in data_files if (files_root / item["SOURCE"]).is_dir()
+        ]
+        if directories:
+            payload = workspace / "payload"
+            _copy_payload(files_root, payload, "/", directories, excluded_path=output)
+            for directory in directories:
+                dest = PurePosixPath(directory["DESTINATION"]).as_posix()
+                staged = payload / dest
+                config["data_files"][dest]["source"] = str(staged)
+                destinations.extend(
+                    path.relative_to(payload).as_posix()
+                    for path in staged.rglob("*") if path.is_file()
+                )
         if vendor:
             config["data_files"][vendor_dest] = {
                 "source": str(vendor), "source_recurse": True, "fix_perm": True,

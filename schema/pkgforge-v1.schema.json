@@ -237,6 +237,7 @@
                 "FIX_PERMISSIONS": {
                   "type": "boolean"
                 },
+                "RECURSIVE": {"type": "boolean"},
                 "STAGE_ONLY": {
                   "type": "boolean"
                 }

@@ -28,3 +28,19 @@ def test_output_is_manifest_relative(tmp_path, monkeypatch):
     assert (path.parent / "out/debian/control").exists()
     assert main(["generate", str(path), "--backend", "debian", "--output", "here"]) == 0
     assert (tmp_path / "here/debian/control").exists()
+
+
+def test_termux_defaults_and_explicit_profile(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PREFIX", "/data/data/com.termux/files/usr")
+    data = clone_example()
+    path = tmp_path / "pkgforge.toml"
+    path.write_text(tomli_w.dumps(data))
+    assert main(["generate"]) == 0
+    name = "debian/termux-create-package.json"
+    config = json.loads((tmp_path / "dist" / name).read_text())
+    assert config["installation_prefix"] == "/data/data/com.termux/files/usr"
+    data["TARGETS"]["DEBIAN"]["PROFILE"] = "debian"
+    path.write_text(tomli_w.dumps(data))
+    assert main(["generate", "--output", "other"]) == 0
+    assert json.loads((tmp_path / "other" / name).read_text())["installation_prefix"] == "/usr"

@@ -331,6 +331,8 @@ def build_deb(
     manifest_path: str | Path,
     output_dir: str | Path,
     timeout: int = 1800,
+    *,
+    default_profile: str = "debian",
 ) -> Path:
     """Build a Debian or Termux .deb using that profile's native packaging tool."""
     from .manifest import load_manifest
@@ -343,7 +345,7 @@ def build_deb(
 
     manifest = load_manifest(manifest_file)
     target = manifest["TARGETS"].get("DEBIAN", {})
-    profile = target.get("PROFILE", "debian")
+    profile = target.setdefault("PROFILE", default_profile)
     if profile not in {"debian", "termux"}:
         raise GenerationError("unsupported Debian package profile")
 

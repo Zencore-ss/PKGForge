@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tomllib
 from collections.abc import Sequence
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .backends.debian import TERMUX_PREFIX
 from .engine import build_arch, build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .manifest import load_manifest, validate_manifest_data
@@ -25,9 +27,27 @@ _PYTHON_BUILD_SYSTEMS = {
 }
 
 
+def _on_termux() -> bool:
+    return os.environ.get("PREFIX") == TERMUX_PREFIX or sys.base_prefix == TERMUX_PREFIX
+
+
+def _select_backend(data: dict[str, Any], *, build: bool) -> str:
+    enabled = [
+        name.lower() for name, cfg in data["TARGETS"].items()
+        if cfg.get("ENABLED", True) and (not build or name in {"DEBIAN", "ARCH"})
+    ]
+    if len(enabled) == 1:
+        return enabled[0]
+    if "debian" in enabled and (_on_termux() or Path("/etc/debian_version").exists()):
+        return "debian"
+    if "arch" in enabled and Path("/etc/arch-release").exists():
+        return "arch"
+    raise PkgForgeError("cannot select a unique enabled target, specify --backend")
+
+
 def _default_targets() -> dict[str, Any]:
     return {
-        "DEBIAN": {"ENABLED": True},
+        "DEBIAN": {"ENABLED": True, "PROFILE": "termux" if _on_termux() else "debian"},
         "ARCH": {"ENABLED": True},
         "APPIMAGE": {"ENABLED": True},
         "RPM": {"ENABLED": True, "RELEASE": "1"},
@@ -233,7 +253,7 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument(
         "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
     )
-    build.add_argument("--backend", required=True, choices=("debian", "arch"))
+    build.add_argument("--backend", choices=("debian", "arch"), help="default: auto-detect")
     build.add_argument("--output", type=Path, help="default: manifest OUTPUT_DIRECTORY or dist")
     build.add_argument("--timeout", type=int, default=1800)
 
@@ -244,7 +264,7 @@ def _parser() -> argparse.ArgumentParser:
     gen.add_argument(
         "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
     )
-    gen.add_argument("--backend", required=True)
+    gen.add_argument("--backend", help="default: auto-detect enabled target")
     gen.add_argument("--output", type=Path, help="default: manifest OUTPUT_DIRECTORY or dist")
 
     return parser
@@ -282,6 +302,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if not args.manifest.exists() and Path("pkgforge.json").is_file():
                     args.manifest = Path("pkgforge.json")
             data = load_manifest(args.manifest)
+            if args.command in {"generate", "build"}:
+                args.backend = args.backend or _select_backend(data, build=args.command == "build")
+                if args.backend == "debian" and _on_termux() and "DEBIAN" in data["TARGETS"]:
+                    data["TARGETS"]["DEBIAN"].setdefault("PROFILE", "termux")
             if args.command in {"generate", "build"} and args.output is None:
                 directory = data["PACKAGING"].get("OUTPUT_DIRECTORY", "dist")
                 args.output = args.manifest.parent / directory
@@ -307,13 +331,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "doctor":
+            if args.backend == "debian" and not args.profile and _on_termux():
+                args.profile = "termux"
             report = check_toolchains(args.backend, args.profile)
             print(json.dumps(report, indent=2))
             return 0 if report["AVAILABLE"] else 1
 
         if args.command == "build":
+            profile = "termux" if _on_termux() else "debian"
             artifact = (
-                build_deb(args.manifest, args.output, args.timeout)
+                build_deb(args.manifest, args.output, args.timeout, default_profile=profile)
                 if args.backend == "debian"
                 else build_arch(args.manifest, args.output, args.timeout)
             )

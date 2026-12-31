@@ -37,7 +37,7 @@ Arch dependencies are supplied explicitly in `TARGETS.ARCH.DEPENDS` and `MAKEDEP
 
 ## Debian and Termux target fields
 
-The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or `termux`. The default is `debian`.
+The Debian backend uses `TARGETS.DEBIAN.PROFILE` to select `debian` or `termux`. The CLI defaults to `termux` on Termux and `debian` elsewhere.
 
 - `PROFILE`: `debian` or `termux`.
 - `PACKAGE_NAME`: optional explicit native package name.

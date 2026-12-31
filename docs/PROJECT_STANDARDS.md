@@ -16,7 +16,7 @@ Never describe a generated recipe as a built package, or a successful package bu
 
 ## Canonical manifest
 
-- Treat `pkgforge.json` and its versioned schema as the authority for pkgForge project metadata.
+- Treat `pkgforge.toml` and its versioned schema as the authority for pkgForge project metadata.
 - Document every supported field, type, default, constraint, and interaction.
 - Mark proposed, experimental, and unsupported fields clearly.
 - Do not invent implicit mappings from language package names to operating-system package names.

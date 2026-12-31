@@ -13,7 +13,7 @@ For implementation changes, assess compatibility impact and update the engine ve
 
 ## Version of a project being packaged
 
-A project's package version is declared in that project's `pkgforge.json` at `PROJECT.VERSION`. pkgForge validates and passes that value into native package metadata. It does not calculate the next version, inspect commit history for release intent, manage changelogs, synchronize version files, create tags, or publish releases.
+A project's package version is declared in that project's `pkgforge.toml` at `PROJECT.VERSION`. pkgForge validates and passes that value into native package metadata. It does not calculate the next version, inspect commit history for release intent, manage changelogs, synchronize version files, create tags, or publish releases.
 
 Those operations belong to a separate version-management engine. A higher-level orchestrator may coordinate that engine with pkgForge, but pkgForge must remain independently installable and usable without it.
 

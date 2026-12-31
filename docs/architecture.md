@@ -3,7 +3,7 @@
 ## Layers
 
 1. **CLI** parses user intent and reports actionable errors.
-2. **Manifest layer** parses JSON, applies the bundled Draft 2020-12 JSON Schema, rejects duplicate object keys, and applies semantic validation.
+2. **Manifest layer** parses TOML or legacy JSON, applies the bundled Draft 2020-12 JSON Schema, rejects duplicate object keys, and applies semantic validation.
 3. **Canonical data model** is currently represented by validated Python mappings; a dedicated typed model may follow once field semantics stabilize.
 4. **Backend registry** registers built-in generators and discovers trusted third-party Python entry points in `pkgforge.backends`.
 5. **Generators** render native recipe files without executing them.

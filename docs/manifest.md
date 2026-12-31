@@ -1,11 +1,13 @@
 # Canonical metadata manifest (schema version 1)
 
-pkgForge uses UTF-8 JSON. `SCHEMA_VERSION` identifies the supported manifest contract. JSON objects provide named sections; JSON does not have TOML-style section headers.
+`pkgforge init` creates UTF-8 `pkgforge.toml`. Keep `SCHEMA_VERSION = 1` above the first table. Use `[PROJECT]` with a quoted `VERSION` for SemVer Forge discovery.
+
+Paths ending in `.toml` use TOML. Other paths retain legacy JSON behavior for reading and initialization. Both formats use the same schema after parsing. To migrate, preserve custom fields when converting the manifest, validate the new file with `pkgforge validate pkgforge.toml`, and update any configured sync target to type `toml`, file `pkgforge.toml`, key `PROJECT.VERSION`. Initialization derives fresh metadata and does not import a legacy manifest.
 
 ## Naming and typing
 
 - Object keys MUST use `UPPERCASE_SNAKE_CASE`.
-- JSON types remain meaningful: booleans are `true`/`false`, numbers are numbers, strings are quoted, and lists are arrays.
+- TOML types remain meaningful: booleans are `true`/`false`, numbers are numbers, strings are quoted, and lists are arrays.
 - Required sections are `PROJECT`, `BUILD`, `DEPENDENCIES`, `TARGETS`, and `PACKAGING`. `METADATA` is optional. `VERSIONING` is accepted as legacy v1 metadata for compatibility, but pkgForge does not interpret it or manage versions/releases.
 - Target-specific fields belong under the appropriate `TARGETS.<BACKEND>` object.
 - The packaged JSON Schema provides structural validation; semantic and backend checks enforce cross-field rules.
@@ -25,10 +27,10 @@ pkgForge uses UTF-8 JSON. `SCHEMA_VERSION` identifies the supported manifest con
 
 Canonical dependency identifiers are not automatically equated with distribution package names. For Debian, runtime dependencies must be mapped through `TARGETS.DEBIAN.DEPENDENCY_MAP`, for example:
 
-```json
-[
-  {"DEPENDENCY": "pyside6", "PACKAGE": "python3-pyside6"}
-]
+```toml
+[[TARGETS.DEBIAN.DEPENDENCY_MAP]]
+DEPENDENCY = "pyside6"
+PACKAGE = "python3-pyside6"
 ```
 
 Arch dependencies are supplied explicitly in `TARGETS.ARCH.DEPENDS` and `MAKEDEPENDS`. This avoids false assumptions between Python distribution names, import names, and operating-system package names.
@@ -62,7 +64,7 @@ The Arch backend generates a PKGBUILD and can build a native package with makepk
 
 The native Arch builder requires makepkg, pacman, and bsdtar and must run as an unprivileged user. It generates .SRCINFO, builds with makepkg without --syncdeps, inspects package metadata and the file list, and retains PKGBUILD, .install, ALPM hook files, .SRCINFO, and PACKAGE-NOTES.md beside the artifact. It never installs the package.
 
-The self-hosting example at examples/pkgforge-self.pkgforge.json builds pkgForge's Python wheel and installs that wheel into the package staging root. Its LICENSE value is currently "unknown" because the repository does not yet declare a project license; that must be resolved before publishing the package.
+The self-hosting example at examples/pkgforge-self.pkgforge.toml builds pkgForge's Python wheel and installs that wheel into the package staging root. Its LICENSE value is currently "unknown" because the repository does not yet declare a project license; that must be resolved before publishing the package.
 
 ## Safe generation and building
 
@@ -70,4 +72,4 @@ The self-hosting example at examples/pkgforge-self.pkgforge.json builds pkgForge
 - `generate` refuses to overwrite existing generated files.
 - Generation writes text definitions only and never executes generated recipes.
 - The explicit `build` command invokes the selected native packaging tool; it does not install the resulting package.
-- Review generated definitions. Valid JSON and successful generation do not prove a package recipe is valid or secure.
+- Review generated definitions. Valid TOML and successful generation do not prove a package recipe is valid or secure.

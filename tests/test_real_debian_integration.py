@@ -72,7 +72,7 @@ def test_checked_in_debian_example_builds_and_contains_payload(tmp_path):
     from pathlib import Path
 
     repository = Path(__file__).resolve().parents[1]
-    manifest = repository / "examples" / "debian.pkgforge.json"
+    manifest = repository / "examples" / "debian.pkgforge.toml"
 
     artifact = build_deb(manifest, tmp_path / "dist")
 

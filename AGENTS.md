@@ -6,10 +6,10 @@ The governing principle is simple: make the smallest responsible change that ful
 
 ## 1. Project identity
 
-pkgForge is an independent cross-platform software packaging engine. It maintains one canonical JSON project manifest and delegates native package creation to the appropriate ecosystem tools.
+pkgForge is an independent cross-platform software packaging engine. It maintains one canonical TOML project manifest and delegates native package creation to the appropriate ecosystem tools.
 
 Core goals:
-- Maintain a versioned, validated canonical JSON manifest.
+- Maintain a versioned, validated canonical TOML manifest.
 - Generate native packaging definitions through independent backends.
 - Keep generation, native building, and artifact validation distinct.
 - Preserve project source, configuration, history, and user work.
@@ -31,9 +31,9 @@ Do not delete historical or potentially useful code casually. If archiving is ap
 
 ## 3. Canonical manifest contract
 
-- `pkgforge.json` is the canonical project packaging manifest.
-- It is UTF-8 JSON validated against a versioned JSON Schema and semantic rules.
-- Canonical object keys use `UPPERCASE_SNAKE_CASE`; values use normal JSON types.
+- `pkgforge.toml` is the canonical project packaging manifest.
+- It is UTF-8 TOML validated against a versioned JSON Schema and semantic rules.
+- Canonical object keys use `UPPERCASE_SNAKE_CASE`; values use TOML types.
 - Do not create a competing canonical manifest or silently duplicate authoritative metadata.
 - The packaged project's version is `PROJECT.VERSION`.
 - Native backend formats are generated outputs and may use the field naming required by their native tools.

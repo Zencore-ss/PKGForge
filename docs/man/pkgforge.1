@@ -8,13 +8,13 @@ pkgforge \- validate, generate, build, and inspect native software packages
 .RI [ arguments ]
 .SH DESCRIPTION
 .B pkgforge
-is a packaging engine driven by a versioned JSON manifest. It validates project and target metadata, generates native packaging definitions, invokes supported native builders, and inspects package artifacts.
+is a packaging engine driven by a versioned TOML manifest. It validates project and target metadata, generates native packaging definitions, invokes supported native builders, and inspects package artifacts.
 .PP
 pkgForge does not calculate project versions, manage releases, install packages, or remove packages. Version management belongs to a separate tool such as SemVer Forge. Native package managers own package installation, upgrades, file tracking, dependency resolution, and removal.
 .SH COMMANDS
 .TP
 .B init [ PATH ]
-Create a manifest at PATH (default ./pkgforge.json), derived from the project's own files such as pyproject.toml. Existing files are never overwritten.
+Create a manifest at PATH (default ./pkgforge.toml), derived from the project's own files such as pyproject.toml. Existing files are never overwritten. Paths ending in .toml use TOML. Other paths use legacy JSON.
 .TP
 .B validate MANIFEST
 Validate the manifest against the bundled schema and semantic rules.
@@ -50,7 +50,7 @@ Package-owned files are tracked and removed by the native package manager. Do no
 Debian maintainer scripts and control files are supplied in the package FILES_DIR and copied into DEBIAN/. Arch install scripts and ALPM hooks are generated from the ARCH target configuration. See the package lifecycle guide for details.
 .SH FILES
 .TP
-.I pkgforge.json
+.I pkgforge.toml
 Canonical project packaging manifest.
 .TP
 .I .SRCINFO

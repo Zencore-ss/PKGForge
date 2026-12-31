@@ -45,7 +45,7 @@ When adding or changing canonical fields:
 2. Update manifest semantic validation.
 3. Add positive and negative tests.
 4. Update `docs/manifest.md` and relevant examples.
-5. Preserve uppercase snake case for canonical JSON keys.
+5. Preserve uppercase snake case for canonical TOML keys.
 
 ## Backend changes
 
@@ -53,7 +53,7 @@ Keep backend generation separate from native build orchestration. Use the native
 
 ## Version changes
 
-Follow [VERSIONING.md](VERSIONING.md). pkgForge engine version is controlled by `pyproject.toml` and synchronized with `src/pkgforge/__init__.py`. Projects being packaged have their own `pkgforge.json` → `PROJECT.VERSION`. pkgForge does not perform release management.
+Follow [VERSIONING.md](VERSIONING.md). pkgForge engine version is controlled by `pyproject.toml` and synchronized with `src/pkgforge/__init__.py`. Projects being packaged have their own `pkgforge.toml` → `PROJECT.VERSION`. pkgForge does not perform release management.
 
 ## Pull request/change hygiene
 

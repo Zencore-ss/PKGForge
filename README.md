@@ -1,12 +1,12 @@
 # pkgForge
 
-**pkgForge** is an independent, extensible software packaging engine. It validates one canonical JSON project manifest, generates native packaging definitions, invokes supported native package builders, and inspects the resulting artifacts.
+**pkgForge** is an independent, extensible software packaging engine. It validates one canonical TOML project manifest, generates native packaging definitions, invokes supported native package builders, and inspects the resulting artifacts.
 
 pkgForge is deliberately separate from version-management and release automation. Its job is to package the version already declared by the project manifest, not calculate versions, manage changelogs, create releases, or synchronize version files. A higher-level tool can coordinate pkgForge with a separate version engine without making either engine dependent on the other.
 
 ## Design principles
 
-- Canonical, versioned JSON metadata with `UPPERCASE_SNAKE_CASE` keys.
+- Canonical, versioned TOML metadata with `UPPERCASE_SNAKE_CASE` keys.
 - Native packaging tools remain responsible for native artifacts.
 - Manifest validation, definition generation, package building, and artifact inspection are distinct operations.
 - No automatic package installation or execution of generated recipes.
@@ -23,19 +23,19 @@ python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[dev]'
 pkgforge init
-pkgforge validate ./pkgforge.json
+pkgforge validate ./pkgforge.toml
 pkgforge backends
-pkgforge generate ./pkgforge.json --backend debian --output ./generated
+pkgforge generate ./pkgforge.toml --backend debian --output ./generated
 pkgforge doctor --backend debian
-pkgforge validate examples/debian.pkgforge.json
-pkgforge build examples/debian.pkgforge.json --backend debian --output ./dist
-pkgforge validate examples/pkgforge-self.pkgforge.json
+pkgforge validate examples/debian.pkgforge.toml
+pkgforge build examples/debian.pkgforge.toml --backend debian --output ./dist
+pkgforge validate examples/pkgforge-self.pkgforge.toml
 # On Arch Linux, as an unprivileged user:
 pkgforge doctor --backend arch
-pkgforge build examples/pkgforge-self.pkgforge.json --backend arch --output ./dist
+pkgforge build examples/pkgforge-self.pkgforge.toml --backend arch --output ./dist
 ```
 
-See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/package-lifecycle.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.json), the [buildable Debian example](examples/debian.pkgforge.json), and the [pkgForge self-hosting Arch manifest](examples/pkgforge-self.pkgforge.json). Third-party backend authors can use the [plugin contract](docs/plugins.md).
+See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/package-lifecycle.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.toml), the [buildable Debian example](examples/debian.pkgforge.toml), and the [pkgForge self-hosting Arch manifest](examples/pkgforge-self.pkgforge.toml). Third-party backend authors can use the [plugin contract](docs/plugins.md).
 
 ## Backend implementation status
 
@@ -51,7 +51,7 @@ The Debian backend exposes two profiles and uses different native build paths. D
 
 ## Commands
 
-- `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.json`) derived from the project's own files, without overwriting. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
+- `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.toml`) derived from the project's own files, without overwriting. Use a `.toml` path for TOML or an explicit `.json` path for legacy JSON. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
 - `pkgforge validate MANIFEST`: validate the manifest and schema.
 - `pkgforge inspect MANIFEST`: print a concise project summary.
 - `pkgforge backends`: list generation and build capabilities.
@@ -69,26 +69,29 @@ The Arch backend generates a native PKGBUILD, an optional package .install scrip
 
 Example target configuration:
 
-```json
-{
-  "TARGETS": {
-    "ARCH": {
-      "ENABLED": true,
-      "PACKAGE_NAME": "exampleapp",
-      "ARCHITECTURE": "any",
-      "RELEASE": "1",
-      "DEPENDS": ["python"],
-      "MAKEDEPENDS": ["python-build"],
-      "BACKUP": ["etc/exampleapp.conf"],
-      "DATA_FILES": [
-        {"SOURCE": "bin/example", "DESTINATION": "usr/bin/example"}
-      ],
-      "INSTALL_HOOKS": {
-        "POST_INSTALL": ["systemctl daemon-reload"]
-      }
-    }
-  }
-}
+```toml
+[TARGETS.ARCH]
+ENABLED = true
+PACKAGE_NAME = "exampleapp"
+ARCHITECTURE = "any"
+RELEASE = "1"
+DEPENDS = [
+    "python",
+]
+MAKEDEPENDS = [
+    "python-build",
+]
+BACKUP = [
+    "etc/exampleapp.conf",
+]
+DATA_FILES = [
+    { SOURCE = "bin/example", DESTINATION = "usr/bin/example" },
+]
+
+[TARGETS.ARCH.INSTALL_HOOKS]
+POST_INSTALL = [
+    "systemctl daemon-reload",
+]
 ```
 
 Pacman owns installed package files. Use BACKUP for configuration preservation, install scripts for necessary transaction actions, and ALPM hooks for transaction-triggered maintenance. Do not manually delete package-owned files or user data from removal hooks. Common caches and bytecode are excluded from Arch payload staging by default; additional patterns belong in TARGETS.ARCH.EXCLUDE. See the package lifecycle guide for Debian maintainer scripts, dpkg triggers, Arch hooks, configuration handling, man pages, and service integration.
@@ -106,25 +109,22 @@ Set `TARGETS.DEBIAN.PROFILE` to `debian` or `termux`. The default is `debian`.
 
 Example:
 
-```json
-{
-  "TARGETS": {
-    "DEBIAN": {
-      "ENABLED": true,
-      "PROFILE": "debian",
-      "ARCHITECTURE": "all",
-      "FILES_DIR": "package-files",
-      "DEPENDENCY_MAP": [
-        {"DEPENDENCY": "python", "PACKAGE": "python3"}
-      ],
-      "DATA_FILES": [
-        {"SOURCE": "bin/my-tool", "DESTINATION": "bin/my-tool"},
-        {"SOURCE": "share/my-tool/config.json", "DESTINATION": "share/my-tool/config.json"}
-      ]
-    }
-  }
-}
+```toml
+[TARGETS.DEBIAN]
+ENABLED = true
+PROFILE = "debian"
+ARCHITECTURE = "all"
+FILES_DIR = "package-files"
+DEPENDENCY_MAP = [
+    { DEPENDENCY = "python", PACKAGE = "python3" },
+]
+DATA_FILES = [
+    { SOURCE = "bin/my-tool", DESTINATION = "bin/my-tool" },
+    { SOURCE = "share/my-tool/config.json", DESTINATION = "share/my-tool/config.json" },
+]
 ```
+
+For manual Termux deployments, install the Python dependencies with `python -m pip install ruamel.yaml jsonschema tomli-w`. The standalone Termux recipe only declares Python.
 
 ## Development
 

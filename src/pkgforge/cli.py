@@ -204,11 +204,11 @@ def _parser() -> argparse.ArgumentParser:
         "path",
         type=Path,
         nargs="?",
-        default=Path("pkgforge.json"),
-        help="manifest path (default: ./pkgforge.json)",
+        default=Path("pkgforge.toml"),
+        help="manifest path (default: ./pkgforge.toml, legacy: .json)",
     )
 
-    validate = sub.add_parser("validate", help="validate a JSON metadata file")
+    validate = sub.add_parser("validate", help="validate a TOML or legacy JSON manifest")
     validate.add_argument("manifest", type=Path)
 
     inspect = sub.add_parser("inspect", help="print a concise project summary")
@@ -252,10 +252,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise PkgForgeError(f"refusing to overwrite existing file: {args.path}")
             data, source = derive_manifest(args.path.parent)
             validate_manifest_data(data)
+            if args.path.suffix.lower() == ".toml":
+                try:
+                    import tomli_w
+                except ImportError as exc:
+                    raise PkgForgeError(
+                        "TOML generation requires tomli-w. Run python -m pip install tomli-w"
+                    ) from exc
+                content = tomli_w.dumps(data)
+            else:
+                content = json.dumps(data, indent=2) + "\n"
             args.path.parent.mkdir(parents=True, exist_ok=True)
             with args.path.open("x", encoding="utf-8", newline="\n") as stream:
-                json.dump(data, stream, indent=2)
-                stream.write("\n")
+                stream.write(content)
             print(f"Created {args.path} (derived from {source})")
             return 0
 

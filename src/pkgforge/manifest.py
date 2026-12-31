@@ -1,9 +1,10 @@
-"""Load and validate canonical pkgForge JSON manifests."""
+"""Load and validate pkgForge TOML and legacy JSON manifests."""
 
 from __future__ import annotations
 
 import json
 import re
+import tomllib
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
@@ -146,7 +147,7 @@ def validate_manifest_data(data: Any, source: Path | None = None) -> dict[str, A
 
 
 def load_manifest(path: str | Path) -> dict[str, Any]:
-    """Read a UTF-8 JSON manifest and validate it."""
+    """Read a UTF-8 TOML or legacy JSON manifest and validate it."""
     manifest_path = Path(path)
     try:
         raw = manifest_path.read_text(encoding="utf-8")
@@ -154,7 +155,12 @@ def load_manifest(path: str | Path) -> dict[str, Any]:
         raise _fail(f"cannot read manifest: {exc}", manifest_path) from exc
 
     try:
-        data = json.loads(raw, object_pairs_hook=_object_no_duplicates)
+        if manifest_path.suffix.lower() == ".toml":
+            data = tomllib.loads(raw)
+        else:
+            data = json.loads(raw, object_pairs_hook=_object_no_duplicates)
+    except tomllib.TOMLDecodeError as exc:
+        raise _fail(f"invalid TOML: {exc}", manifest_path) from exc
     except json.JSONDecodeError as exc:
         raise _fail(
             f"invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}",

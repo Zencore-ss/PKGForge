@@ -52,4 +52,4 @@ The module path and class name must match the actual plugin package.
 
 ## Current limitation
 
-The plugin contract currently exposes a validated JSON mapping instead of a separate typed data model. The contract will evolve under explicit compatibility rules as the schema stabilizes.
+The plugin contract currently exposes a validated Python mapping instead of a separate typed data model. The contract will evolve under explicit compatibility rules as the schema stabilizes.

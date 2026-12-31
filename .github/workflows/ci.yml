@@ -23,8 +23,8 @@ jobs:
       - run: ruff check .
       - run: mypy src
       - run: pkgforge --version
-      - run: pkgforge validate examples/debian.pkgforge.json
-      - run: pkgforge validate examples/pkgforge-self.pkgforge.json
+      - run: pkgforge validate examples/debian.pkgforge.toml
+      - run: pkgforge validate examples/pkgforge-self.pkgforge.toml
       - run: python -m build
       - run: python -m twine check dist/*
 
@@ -41,14 +41,14 @@ jobs:
             archlinux:base-devel \
             bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
-                python python-build python-installer python-setuptools python-jsonschema
+                python python-build python-installer python-setuptools python-jsonschema python-tomli-w
               cp -a /src /tmp/pkgforge-source
               useradd --create-home builder
               chown -R builder:builder /tmp/pkgforge-source
               su builder -s /bin/bash -c "
                 cd /tmp/pkgforge-source &&
-                PYTHONPATH=src python -m pkgforge.cli validate examples/pkgforge-self.pkgforge.json &&
-                PYTHONPATH=src python -m pkgforge.cli build examples/pkgforge-self.pkgforge.json --backend arch --output dist
+                PYTHONPATH=src python -m pkgforge.cli validate examples/pkgforge-self.pkgforge.toml &&
+                PYTHONPATH=src python -m pkgforge.cli build examples/pkgforge-self.pkgforge.toml --backend arch --output dist
               "
               cp -a /tmp/pkgforge-source/dist/. /out/
               artifact="$(find /tmp/pkgforge-source/dist -maxdepth 1 -type f -name "pkgforge-*.pkg.tar.*" -print -quit)"

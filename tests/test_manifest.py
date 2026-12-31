@@ -97,7 +97,7 @@ def test_accepts_legacy_versioning_metadata_without_integrating_version_engine()
 
 def test_termux_example_manifest_is_valid():
     root = Path(__file__).resolve().parents[1]
-    manifest_path = root / "examples" / "termux.pkgforge.json"
+    manifest_path = root / "examples" / "termux.pkgforge.toml"
     data = load_manifest(manifest_path)
     assert data["TARGETS"]["DEBIAN"]["PROFILE"] == "termux"
     assert data["TARGETS"]["DEBIAN"]["DATA_FILES"]

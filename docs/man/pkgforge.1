@@ -50,7 +50,8 @@ Package-owned files are tracked and removed by the native package manager. Do no
 Debian maintainer scripts and control files are supplied in the package FILES_DIR and copied into DEBIAN/. Arch install scripts and ALPM hooks are generated from the ARCH target configuration. See the package lifecycle guide for details.
 .SH TERMUX INSTALLATION
 Install the local .deb using apt install ./filename.deb so APT resolves Python,
-pip and python-rpds-py. Configuration downloads hash-checked Python wheels
+pip and python-rpds-py. The make termux target bundles hash-checked Python wheels.
+Direct YAML builds download them during configuration
 into a private directory. If the network fails, restore access and run
 .B dpkg --configure pkgforge
 to retry.

@@ -5,6 +5,9 @@ set -eu
 base="${DPKG_ROOT:-}/data/data/com.termux/files/usr/lib/pkgforge"
 stage=$(mktemp -d "$base/.install.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
+if [ -d "$base/wheels" ]; then
+    export PIP_NO_INDEX=1 PIP_FIND_LINKS="$base/wheels"
+fi
 python -m pip install --disable-pip-version-check --no-input --retries 2 --timeout 15 --no-deps \
     --only-binary=:all: --require-hashes --target "$stage/deps" -r "$base/requirements.txt"
 # Keep the previous dependencies available until every wheel has been verified.

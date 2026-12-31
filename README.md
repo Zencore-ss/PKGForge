@@ -129,11 +129,11 @@ DATA_FILES = [
 From the repository root, build the package and install it using APT. Use the filename produced by your build.
 
 ```sh
-termux-create-package packaging/termux/pkgforge.yaml --deb-dir dist
+make termux
 apt install ./dist/pkgforge_2.0.0_all.deb
 ```
 
-The builder requires the Termux packaging tool. APT installs Python, pip and the native `python-rpds-py` dependency. During configuration, pip fetches hash-checked wheels into a private pkgForge directory. Network access to a Python package index is required unless the wheels are cached. See [package lifecycle](docs/package-lifecycle.md) for recovery and removal.
+The bundled build requires Make, Python, pip and `termux-create-package`. It downloads the pinned wheels into temporary staging and includes them in the archive. APT installs Python, pip and the native `python-rpds-py` dependency. During configuration, pip installs the bundled wheels into a private directory without querying PyPI. Building directly with `termux-create-package packaging/termux/pkgforge.yaml` produces a smaller package that fetches wheels at installation instead. See [package lifecycle](docs/package-lifecycle.md) for recovery and removal.
 
 ## Development
 

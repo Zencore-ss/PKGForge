@@ -35,3 +35,35 @@ def test_mapping_can_cancel_before_build(tmp_path, monkeypatch):
     answers(monkeypatch, ":quit")
     assert main(["build", "--backend", "debian", "--interactive"]) == 2
     assert not (tmp_path / "dist").exists()
+
+
+def test_guided_python_defaults(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname="demo"\nversion="1.0.0"\ndependencies=["tomli-w"]\n'
+        '[project.scripts]\ndemo="demo:main"\n'
+    )
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/demo.py").write_text("def main(): pass")
+    answers(monkeypatch, "termux", "", "", "", "", "", ":pip", "", "", "", "", "yes")
+    assert main(["init", "--guided"]) == 0
+    assert main(["validate"]) == 0
+    assert main(["generate"]) == 0
+    assert (tmp_path / "dist/debian/launcher").is_file()
+    assert (tmp_path / "dist/debian/requirements.txt").read_text() == "tomli-w\n"
+
+
+def test_guided_manual_decline_and_retry(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "app").touch()
+    for answer, status in [("no", 2), ("yes", 0)]:
+        answers(monkeypatch, "debian", "demo", "-", "app", "bin/app", "", "", "", answer)
+        assert main(["init", "--guided"]) == status
+        assert (tmp_path / "pkgforge.toml").exists() == (status == 0)
+
+
+def test_guided_rejects_missing_payload(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    answers(monkeypatch, "termux", "demo", "-", "missing", "bin/app")
+    assert main(["init", "--guided"]) == 2
+    assert not (tmp_path / "pkgforge.toml").exists()

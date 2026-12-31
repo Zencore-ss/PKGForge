@@ -24,8 +24,15 @@ relative to the manifest, or dist. Explicit --output paths are relative to the w
 
 .SH COMMANDS
 .TP
-.B init [ PATH ]
+.B init [ PATH ] [ --guided ]
 Create a manifest at PATH (default ./pkgforge.toml), derived from the project's own files such as pyproject.toml. Existing files are never overwritten. Paths ending in .toml use TOML. Other paths use legacy JSON.
+.PP
+Use --guided (alias --interactive) for a single Debian or Termux target.
+Review the Python command or enter - for manual files. Directory mappings
+are recursive. Map dependencies, select an optional local wheel directory
+and choose an output directory. Type :quit to cancel. The guide checks
+the recipe and asks before saving. Run pkgforge validate, pkgforge generate
+and pkgforge build from the manifest directory.
 .TP
 .B validate [MANIFEST]
 Validate the manifest against the bundled schema and semantic rules.

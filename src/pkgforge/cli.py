@@ -15,7 +15,7 @@ from . import __version__
 from .backends.debian import TERMUX_PREFIX
 from .engine import build_arch, build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
-from .guidance import map_dependencies
+from .guidance import guide, map_dependencies
 from .manifest import load_manifest, validate_manifest_data
 from .master import MASTER_CONFIG_NAME, load_master_config, master_project
 
@@ -229,6 +229,11 @@ def _parser() -> argparse.ArgumentParser:
         help="manifest path (default: ./pkgforge.toml, legacy: .json)",
     )
 
+    init.add_argument(
+        "--guided", "--interactive", action="store_true",
+        help="configure Debian or Termux payloads and dependencies interactively",
+    )
+
     validate = sub.add_parser("validate", help="validate a TOML or legacy JSON manifest")
     validate.add_argument(
         "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
@@ -285,6 +290,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.path.exists():
                 raise PkgForgeError(f"refusing to overwrite existing file: {args.path}")
             data, source = derive_manifest(args.path.parent)
+            if args.guided:
+                guide(data, args.path.parent.resolve())
             validate_manifest_data(data)
             if args.path.suffix.lower() == ".toml":
                 try:

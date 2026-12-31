@@ -22,10 +22,11 @@ Requires Python 3.11 or newer.
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[dev]'
-pkgforge init
-pkgforge validate ./pkgforge.toml
+pkgforge init --guided
+pkgforge validate
+pkgforge generate
+pkgforge build
 pkgforge backends
-pkgforge generate ./pkgforge.toml --backend debian --output ./generated
 pkgforge doctor --backend debian
 pkgforge validate examples/debian.pkgforge.toml
 pkgforge build examples/debian.pkgforge.toml --backend debian --output ./dist
@@ -36,6 +37,34 @@ pkgforge build examples/pkgforge-self.pkgforge.toml --backend arch --output ./di
 ```
 
 See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/package-lifecycle.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.toml), the [buildable Debian example](examples/debian.pkgforge.toml), and the [pkgForge self-hosting Arch manifest](examples/pkgforge-self.pkgforge.toml). Third-party backend authors can use the [plugin contract](docs/plugins.md).
+
+## Guided Debian and Termux setup
+
+Run `pkgforge init --guided` from the project root to save a single build target.
+Plain `init` still creates a generic starter. The guide offers the first Python
+console script from pyproject.toml and a matching source directory or module.
+Confirm the command and paths, or enter `-` to map an existing payload manually.
+A directory includes its contents recursively. Select only files intended for
+distribution. Type `:quit` to cancel. Saving requires an explicit yes and never
+replaces an existing file.
+
+For each runtime dependency, supply its native package name or choose `:pip`
+for pure Python wheels. Use a local wheel directory for offline builds. For
+pkgForge itself on Termux with the current Python 3.14 requirements:
+
+1. Choose `:pip` for ruamel.yaml, jsonschema and tomli-w.
+2. Leave the wheel directory empty for the index, or point to a directory
+   containing all six pure wheels.
+3. Answer no to transitive resolution because rpds-py requires native code.
+4. Enter `attrs jsonschema-specifications referencing` for extra pure packages.
+5. Enter `python-rpds-py` for native dependencies.
+
+The guide validates the recipe before saving. It never imports project code
+or fetches wheels. Use `pkgforge generate` to review definitions and
+`pkgforge build` to stage wheels and inspect the native artifact. A build
+also works directly after setup. Existing output files are protected.
+Use the dedicated Termux recipe below for the full pkgForge distribution,
+including manuals and the package lifecycle hooks.
 
 ## Backend implementation status
 
@@ -62,7 +91,7 @@ build to map each missing runtime dependency. Enter a native package name,
 invocation only. Output defaults to PACKAGING.OUTPUT_DIRECTORY
 relative to the manifest, or dist. Explicit --output paths are relative to the working directory.
 
-- `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.toml`) derived from the project's own files, without overwriting. Use a `.toml` path for TOML or an explicit `.json` path for legacy JSON. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
+- `pkgforge init [PATH] [--guided]`: create a manifest at PATH (default `./pkgforge.toml`) derived from the project's own files, without overwriting. Use a `.toml` path for TOML or an explicit `.json` path for legacy JSON. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
 - `pkgforge validate [MANIFEST]`: validate the manifest and schema.
 - `pkgforge inspect [MANIFEST]`: print a concise project summary.
 - `pkgforge backends`: list generation and build capabilities.

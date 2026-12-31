@@ -21,9 +21,6 @@ data_files:
     source: src/pkgforge
     source_recurse: true
 
-  share/man/man1/pkgforge.1:
-    source: docs/man/pkgforge.1
-
   share/doc/pkgforge/README.md:
     source: README.md
 

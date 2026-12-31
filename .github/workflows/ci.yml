@@ -41,7 +41,7 @@ jobs:
             archlinux:base-devel \
             bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
-                python python-build python-installer python-setuptools python-jsonschema python-tomli-w
+                python python-build python-installer python-setuptools python-jsonschema python-ruamel-yaml python-tomli-w
               cp -a /src /tmp/pkgforge-source
               useradd --create-home builder
               chown -R builder:builder /tmp/pkgforge-source

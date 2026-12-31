@@ -22,6 +22,7 @@ BUILD = [
 RUNTIME = [
     "python",
     "python-jsonschema",
+    "python-ruamel-yaml",
     "python-tomli-w",
 ]
 OPTIONAL = []
@@ -34,6 +35,7 @@ RELEASE = "1"
 DEPENDS = [
     "python",
     "python-jsonschema",
+    "python-ruamel-yaml",
     "python-tomli-w",
 ]
 MAKEDEPENDS = [

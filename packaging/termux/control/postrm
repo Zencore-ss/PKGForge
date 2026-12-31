@@ -1,0 +1,9 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+case "$1" in
+    remove|purge)
+        base="${DPKG_ROOT:-}/data/data/com.termux/files/usr/lib/pkgforge"
+        rm -rf "$base/deps"
+        rmdir "$base" 2>/dev/null || :
+        ;;
+esac

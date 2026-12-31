@@ -3,7 +3,7 @@ control:
   Version: 2.0.0
   Architecture: all
   Maintainer: GR00T-User-706
-  Depends: python
+  Depends: python (>= 3.14), python-pip, python-rpds-py (>= 0.25.0)
   Description: |-
     PKGforge universal software packaging engine
      Build, generate, validate, and inspect native software packages.
@@ -11,11 +11,15 @@ control:
 
 installation_prefix: /data/data/com.termux/files/usr
 deb_dir: .
+control_files_dir: packaging/termux/control
 
 data_files:
   bin/pkgforge:
     source: packaging/termux/pkgforge
     perm: '755'
+
+  lib/pkgforge/requirements.txt:
+    source: packaging/termux/requirements.txt
 
   lib/python3.14/site-packages/pkgforge:
     source: src/pkgforge

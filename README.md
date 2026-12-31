@@ -124,7 +124,16 @@ DATA_FILES = [
 ]
 ```
 
-For manual Termux deployments, install the Python dependencies with `python -m pip install ruamel.yaml jsonschema tomli-w`. The standalone Termux recipe only declares Python.
+## Installing pkgForge on Termux
+
+From the repository root, build the package and install it using APT. Use the filename produced by your build.
+
+```sh
+termux-create-package packaging/termux/pkgforge.yaml --deb-dir dist
+apt install ./dist/pkgforge_2.0.0_all.deb
+```
+
+The builder requires the Termux packaging tool. APT installs Python, pip and the native `python-rpds-py` dependency. During configuration, pip fetches hash-checked wheels into a private pkgForge directory. Network access to a Python package index is required unless the wheels are cached. See [package lifecycle](docs/package-lifecycle.md) for recovery and removal.
 
 ## Development
 

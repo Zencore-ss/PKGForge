@@ -88,3 +88,17 @@ The Arch builder runs makepkg as an unprivileged user, does not use `--syncdeps`
 - RPM and AppImage: generators only; native lifecycle/build support is not yet implemented.
 
 SemVer Forge remains a separate version-management engine. ProForge can coordinate version synchronization and package construction without coupling either engine to the other.
+
+## Installing pkgForge itself on Termux
+
+The Termux package targets Python 3.14. APT provides Python, pip and the native
+`rpds-py` extension. The configure hook installs the remaining runtime dependencies
+into `$PREFIX/lib/pkgforge/deps`. Only the pkgforge launcher adds this directory to
+its Python path. Removing the package removes this private dependency directory.
+A failed wheel download leaves the previous dependencies intact. Restore access
+to the Python index and run `dpkg --configure pkgforge` to retry.
+
+When changing Python requirements, refresh the pure Python wheel versions and
+SHA-256 hashes in `packaging/termux/requirements.txt`, including transitive
+dependencies for Python 3.14. The installer uses `--no-deps` because APT owns
+the native extension. Verify initialization and validation without global pip packages.

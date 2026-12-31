@@ -48,6 +48,12 @@ PKGBUILD function bodies, pacman install hooks, and ALPM hook declarations are e
 Package-owned files are tracked and removed by the native package manager. Do not write removal hooks that manually delete package-owned files or user data. Use package-manager configuration backup metadata for configuration preservation. Exclude generated caches during package staging rather than deleting them during uninstall.
 .PP
 Debian maintainer scripts and control files are supplied in the package FILES_DIR and copied into DEBIAN/. Arch install scripts and ALPM hooks are generated from the ARCH target configuration. See the package lifecycle guide for details.
+.SH TERMUX INSTALLATION
+Install the local .deb using apt install ./filename.deb so APT resolves Python,
+pip and python-rpds-py. Configuration downloads hash-checked Python wheels
+into a private directory. If the network fails, restore access and run
+.B dpkg --configure pkgforge
+to retry.
 .SH FILES
 .TP
 .I pkgforge.toml

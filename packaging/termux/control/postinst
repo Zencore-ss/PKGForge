@@ -1,0 +1,17 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+[ "$1" = configure ] || exit 0
+
+base="${DPKG_ROOT:-}/data/data/com.termux/files/usr/lib/pkgforge"
+stage=$(mktemp -d "$base/.install.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+python -m pip install --disable-pip-version-check --no-input --retries 2 --timeout 15 --no-deps \
+    --only-binary=:all: --require-hashes --target "$stage/deps" -r "$base/requirements.txt"
+# Keep the previous dependencies available until every wheel has been verified.
+if [ -d "$base/deps" ]; then
+    mv "$base/deps" "$stage/old"
+fi
+if ! mv "$stage/deps" "$base/deps"; then
+    if [ -d "$stage/old" ]; then mv "$stage/old" "$base/deps"; fi
+    exit 1
+fi

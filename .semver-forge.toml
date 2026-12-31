@@ -10,7 +10,7 @@ source = { type = "toml", file = "pyproject.toml", key = "project.version" }
 
 [git]
 tag_prefix = "v"
-baseline = "8c368150d121b4ab33021bcde5856f2b2ea4fa8e"
+baseline = "2eefb094f86c75649a1f8c667d5fd617f9ca9c13"
 require_clean = true
 unknown_commit = "ignore"
 merge_commits = "ignore"
@@ -27,5 +27,5 @@ perf = "patch"
 revert = "patch"
 
 [sync]
-targets = []
+targets = [{ type = "shell", file = "src/pkgforge/__init__.py", key = "__version__" }]
 

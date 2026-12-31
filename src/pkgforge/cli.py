@@ -209,10 +209,14 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     validate = sub.add_parser("validate", help="validate a TOML or legacy JSON manifest")
-    validate.add_argument("manifest", type=Path)
+    validate.add_argument(
+        "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
+    )
 
     inspect = sub.add_parser("inspect", help="print a concise project summary")
-    inspect.add_argument("manifest", type=Path)
+    inspect.add_argument(
+        "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
+    )
 
     sub.add_parser("backends", help="list available generation backends")
 
@@ -226,18 +230,22 @@ def _parser() -> argparse.ArgumentParser:
         "build",
         help="build and inspect a native package artifact",
     )
-    build.add_argument("manifest", type=Path)
+    build.add_argument(
+        "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
+    )
     build.add_argument("--backend", required=True, choices=("debian", "arch"))
-    build.add_argument("--output", required=True, type=Path)
+    build.add_argument("--output", type=Path, help="default: manifest OUTPUT_DIRECTORY or dist")
     build.add_argument("--timeout", type=int, default=1800)
 
     gen = sub.add_parser(
         "generate",
         help="generate packaging definitions without executing them",
     )
-    gen.add_argument("manifest", type=Path)
+    gen.add_argument(
+        "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
+    )
     gen.add_argument("--backend", required=True)
-    gen.add_argument("--output", required=True, type=Path)
+    gen.add_argument("--output", type=Path, help="default: manifest OUTPUT_DIRECTORY or dist")
 
     return parser
 
@@ -268,13 +276,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Created {args.path} (derived from {source})")
             return 0
 
-        if args.command == "validate":
+        if args.command in {"validate", "inspect", "build", "generate"}:
+            if args.manifest is None:
+                args.manifest = Path("pkgforge.toml")
+                if not args.manifest.exists() and Path("pkgforge.json").is_file():
+                    args.manifest = Path("pkgforge.json")
             data = load_manifest(args.manifest)
+            if args.command in {"generate", "build"} and args.output is None:
+                directory = data["PACKAGING"].get("OUTPUT_DIRECTORY", "dist")
+                args.output = args.manifest.parent / directory
+
+        if args.command == "validate":
             print(f"Valid: {args.manifest} (schema version {data['SCHEMA_VERSION']})")
             return 0
 
         if args.command == "inspect":
-            data = load_manifest(args.manifest)
             project = data["PROJECT"]
             enabled = [
                 name.lower()
@@ -305,7 +321,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "generate":
-            data = load_manifest(args.manifest)
             written = generate(data, args.backend, args.output)
             print(f"Generated {len(written)} file(s):")
             for item in written:

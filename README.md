@@ -51,14 +51,18 @@ The Debian backend exposes two profiles and uses different native build paths. D
 
 ## Commands
 
+Validate, inspect, generate and build look for pkgforge.toml in the current directory,
+then pkgforge.json. Explicit paths win. Output defaults to PACKAGING.OUTPUT_DIRECTORY
+relative to the manifest, or dist. Explicit --output paths are relative to the working directory.
+
 - `pkgforge init [PATH]`: create a manifest at PATH (default `./pkgforge.toml`) derived from the project's own files, without overwriting. Use a `.toml` path for TOML or an explicit `.json` path for legacy JSON. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
-- `pkgforge validate MANIFEST`: validate the manifest and schema.
-- `pkgforge inspect MANIFEST`: print a concise project summary.
+- `pkgforge validate [MANIFEST]`: validate the manifest and schema.
+- `pkgforge inspect [MANIFEST]`: print a concise project summary.
 - `pkgforge backends`: list generation and build capabilities.
 - `pkgforge doctor [--backend NAME] [--profile debian|termux]`: detect native tools without executing them.
-- `pkgforge generate MANIFEST --backend NAME --output DIR`: generate native definition files without running them.
-- `pkgforge build MANIFEST --backend debian --output DIR`: build and inspect a Debian-family package.
-- `pkgforge build MANIFEST --backend arch --output DIR`: build and inspect an Arch package using makepkg (must run as an unprivileged user).
+- `pkgforge generate [MANIFEST] --backend NAME [--output DIR]`: generate native definition files without running them.
+- `pkgforge build [MANIFEST] --backend debian [--output DIR]`: build and inspect a Debian-family package.
+- `pkgforge build [MANIFEST] --backend arch [--output DIR]`: build and inspect an Arch package using makepkg (must run as an unprivileged user).
 
 Use `pkgforge COMMAND --help` for details.
 

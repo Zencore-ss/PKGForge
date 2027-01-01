@@ -241,6 +241,12 @@
                 "FIX_PERMISSIONS": {
                   "type": "boolean"
                 },
+                "EXECUTABLE": {"type": "boolean"},
+                "COMMAND_ALIASES": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.+-]*$"}
+                },
                 "RECURSIVE": {"type": "boolean"},
                 "STAGE_ONLY": {
                   "type": "boolean"

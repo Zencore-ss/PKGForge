@@ -15,7 +15,7 @@ def test_debian_profile_builds_and_inspects_real_deb(tmp_path):
     payload.mkdir(parents=True)
     executable = payload / "example"
     executable.write_text("#!/bin/sh\necho pkgforge\n", encoding="utf-8")
-    executable.chmod(0o755)
+    executable.chmod(0o600)
 
     manifest = {
         "SCHEMA_VERSION": 1,
@@ -35,7 +35,8 @@ def test_debian_profile_builds_and_inspects_real_deb(tmp_path):
                 "ARCHITECTURE": "all",
                 "FILES_DIR": "payload",
                 "DATA_FILES": [
-                    {"SOURCE": "bin/example", "DESTINATION": "bin/example"}
+                    {"SOURCE": "bin/example", "DESTINATION": "bin/example",
+                     "EXECUTABLE": True, "COMMAND_ALIASES": ["short"]}
                 ],
             }
         },
@@ -66,6 +67,9 @@ def test_debian_profile_builds_and_inspects_real_deb(tmp_path):
         text=True,
     ).stdout
     assert "./usr/bin/example" in contents
+    assert "./usr/bin/short -> example" in contents
+    assert any(line.startswith("-rwxr-xr-x") and line.endswith("/example")
+               for line in contents.splitlines())
 
 
 @pytest.mark.skipif(shutil.which("dpkg-deb") is None, reason="dpkg-deb is unavailable")

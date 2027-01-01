@@ -121,3 +121,12 @@ The launcher uses isolated Python, adds the private app and deps directories,
 and calls the named function with no arguments. The function can use sys.argv.
 Use `pkgforge build` to include the launcher. Without PYTHON_ENTRY_POINT
 you supply your own launcher. The entry point is never run during generation.
+
+### Debian file commands
+
+Each file in `TARGETS.DEBIAN.DATA_FILES` can set `EXECUTABLE = true` to install
+with mode 0755 and `COMMAND_ALIASES = ["short"]` to create relative links in
+the prefix's bin directory. Both are optional and apply only to regular files.
+Names start with an ASCII letter or digit and otherwise allow letters, digits,
+dots, underscores, plus and minus. Aliases must be unique and cannot replace
+other commands. Termux receives the equivalent perm and symlink_destinations.

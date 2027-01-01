@@ -97,6 +97,8 @@ class DebianBackend(Backend):
                 "TARGETS.DEBIAN.INSTALLATION_PREFIX must be an absolute path "
                 "without a trailing slash"
             )
+        if ".." in PurePosixPath(prefix).parts:
+            raise GenerationError("installation prefix cannot contain parent traversal")
         if profile == "termux" and prefix != TERMUX_PREFIX:
             raise GenerationError(
                 f"Termux packages must use installation prefix {TERMUX_PREFIX!r}"
@@ -177,6 +179,7 @@ class DebianBackend(Backend):
             raise GenerationError("TARGETS.DEBIAN.FILES_DIR must be a non-empty path")
 
         data_files: dict[str, dict[str, Any]] = {}
+        aliases: set[str] = set()
         raw_files = target.get("DATA_FILES", [])
         if not isinstance(raw_files, list):
             raise GenerationError("TARGETS.DEBIAN.DATA_FILES must be an array")
@@ -205,7 +208,23 @@ class DebianBackend(Backend):
                 file_record["source_recurse"] = True
             if "FIX_PERMISSIONS" in item:
                 file_record["fix_perm"] = item["FIX_PERMISSIONS"]
+            if item.get("EXECUTABLE"):
+                file_record["perm"] = "755"
+            if item.get("COMMAND_ALIASES"):
+                links = []
+                for name in item["COMMAND_ALIASES"]:
+                    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*", name):
+                        raise GenerationError("invalid command alias")
+                    link = f"bin/{name}"
+                    if link in aliases:
+                        raise GenerationError(f"duplicate command alias: {link}")
+                    aliases.add(link)
+                    links.append(link)
+                file_record["symlink_destinations"] = links
             data_files[destination] = file_record
+
+        if aliases.intersection(data_files) or (aliases and "bin" in data_files):
+            raise GenerationError("command alias overlaps payload")
 
         if pip_deps:
             vendor = PurePosixPath("lib", package, "deps")
@@ -218,7 +237,7 @@ class DebianBackend(Backend):
             command = manifest["BUILD"].get("ENTRY_POINT", "")
             if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*", command):
                 raise GenerationError("set BUILD.ENTRY_POINT to a safe command name")
-            if "bin" in data_files or f"bin/{command}" in data_files:
+            if "bin" in data_files or f"bin/{command}" in (data_files.keys() | aliases):
                 raise GenerationError(f"payload overlaps generated command: {command}")
             if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.]*:[a-zA-Z_][a-zA-Z0-9_]*", entry):
                 raise GenerationError("PYTHON_ENTRY_POINT must be module:function")

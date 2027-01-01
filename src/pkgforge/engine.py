@@ -312,6 +312,8 @@ def _copy_payload(
                     mode = path.stat().st_mode
                     path.chmod(0o755 if mode & 0o111 else 0o644)
 
+        if item.get("EXECUTABLE"):
+            target.chmod(0o755)
         installed.append(relative.as_posix())
     return installed
 
@@ -416,6 +418,8 @@ def build_deb(
             )
         if not source.exists():
             raise GenerationError(f"package payload source does not exist: {source}")
+        if source.is_dir() and (item.get("EXECUTABLE") or item.get("COMMAND_ALIASES")):
+            raise GenerationError("EXECUTABLE and COMMAND_ALIASES require a file")
         if profile == "termux" and source.is_dir() and not item.get("RECURSIVE"):
             raise GenerationError(f"set RECURSIVE = true to include directory {source_value}")
         if not (source.is_file() or source.is_dir()):
@@ -465,6 +469,14 @@ def build_deb(
             installed = _copy_payload(
                 files_root, staging, prefix, data_files, excluded_path=output
             )
+            for item in data_files:
+                for name in item.get("COMMAND_ALIASES", []):
+                    base = staging / prefix.lstrip("/")
+                    link = base / "bin" / name
+                    link.parent.mkdir(exist_ok=True)
+                    link.parent.chmod(0o755)
+                    link.symlink_to(os.path.relpath(base / item["DESTINATION"], link.parent))
+                    installed.append(link.relative_to(staging).as_posix())
             for destination, extra in extras.items():
                 installed.extend(_copy_payload(
                     extra.parent, staging, prefix,

@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.1.0]
+
+### Features
+
+- bundle verified Python wheels with make termux (68d98a37)
+
+### Fixes
+
+- include ruamel.yaml in runtime dependencies and CI (805d803b)
+- install hash-verified runtime dependencies privately on configuration (6758e473)
+- synchronize the package version through SVF and validate the manifest (d7ac4a90)
+- declare the pkgforge manual page only once (60d229c3)
+
+### Maintenance
+
+- version bump (23167b2d)
+
+
 ## [2.0.0]
 
 ### Breaking Changes

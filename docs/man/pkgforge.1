@@ -110,3 +110,9 @@ Manifest, generation, filesystem, or native build operation failed.
 .BR termux-create-package (1)
 .PP
 Project documentation: https://github.com/GR00T-User-706/pkgForge
+.SH DEBIAN DISCOVERY
+Plain init translates a single supported top-level *-termux.yaml or
+*-termux.yml into a Debian target even on Termux. Build and generate can
+also use the recipe for an empty enabled Debian target without rewriting
+the manifest. Use init --guided for manual selection. Keep the Debian
+output in dist to avoid a collision with the original Termux package.

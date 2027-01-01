@@ -38,10 +38,20 @@ pkgforge build examples/pkgforge-self.pkgforge.toml --backend arch --output ./di
 
 See [docs/manifest.md](docs/manifest.md), the [package lifecycle guide](docs/package-lifecycle.md), [the v1 schema](schema/pkgforge-v1.schema.json), [the starter manifest](examples/minimal.pkgforge.toml), the [buildable Debian example](examples/debian.pkgforge.toml), and the [pkgForge self-hosting Arch manifest](examples/pkgforge-self.pkgforge.toml). Third-party backend authors can use the [plugin contract](docs/plugins.md).
 
+## Build a Debian package from a Termux recipe
+
+For a project with one supported top-level `*-termux.yaml` or `*-termux.yml`,
+run `pkgforge init` and then `pkgforge build --backend debian`. The imported
+target uses Debian even on Termux. Existing generic starters with only
+`ENABLED = true` under `TARGETS.DEBIAN` can go straight to the build command.
+The recipe is read in memory and the starter stays unchanged. Use the default
+`dist/` to keep same-named Termux and Debian archives separate.
+See [supported mappings](docs/manifest.md#termux-recipe-discovery).
+
 ## Guided Debian and Termux setup
 
 Run `pkgforge init --guided` from the project root to save a single build target.
-Plain `init` still creates a generic starter. The guide offers the first Python
+Without a supported recipe, plain `init` creates a starter. The guide offers the first Python
 console script from pyproject.toml and a matching source directory or module.
 Confirm the command and paths, or enter `-` to map an existing payload manually.
 A directory includes its contents recursively. Select only files intended for

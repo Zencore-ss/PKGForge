@@ -130,3 +130,22 @@ the prefix's bin directory. Both are optional and apply only to regular files.
 Names start with an ASCII letter or digit and otherwise allow letters, digits,
 dots, underscores, plus and minus. Aliases must be unique and cannot replace
 other commands. Termux receives the equivalent perm and symlink_destinations.
+
+### Termux recipe discovery
+
+Plain init translates a single top-level *-termux.yaml or *-termux.yml to a
+Debian profile, even on Termux. Guided init bypasses discovery. Generate and
+build also discover in memory for an enabled Debian target containing only
+ENABLED and optionally PROFILE = "debian". Explicit Termux profiles and
+custom targets retain their configured behavior.
+
+Supported recipes declare Architecture all, a package name, and data_files
+with relative sources, optional source_recurse, modes 644 or 755, and bin/
+symlink_destinations. No maintainer scripts are imported. The supported
+Depends list is python (translated to python3), python3, bash, zsh, perl
+and coreutils. Bash and Zsh shebangs add their interpreters. Python 3
+site-packages payloads move to lib/PACKAGE/app for a single two-line sh
+wrapper executing python -m module "$@" backed by a top-level main function.
+This is a limited translation. Review the generated manifest for runtime
+requirements and platform-specific code. Unsupported dependencies and
+ambiguous recipes require guided setup.

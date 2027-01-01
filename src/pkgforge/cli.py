@@ -13,6 +13,7 @@ from typing import Any
 
 from . import __version__
 from .backends.debian import TERMUX_PREFIX
+from .discovery import discover_debian
 from .engine import build_arch, build_deb, check_toolchains, generate, list_backends
 from .errors import PkgForgeError
 from .guidance import guide, map_dependencies
@@ -292,6 +293,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             data, source = derive_manifest(args.path.parent)
             if args.guided:
                 guide(data, args.path.parent.resolve())
+            else:
+                target = data["TARGETS"]["DEBIAN"]
+                default = target.pop("PROFILE", None)
+                recipe = discover_debian(data, args.path.parent)
+                if recipe:
+                    source += f" + {recipe} for Debian"
+                elif default:
+                    target["PROFILE"] = default
             validate_manifest_data(data)
             if args.path.suffix.lower() == ".toml":
                 try:
@@ -317,6 +326,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             data = load_manifest(args.manifest)
             if args.command in {"generate", "build"}:
                 args.backend = args.backend or _select_backend(data, build=args.command == "build")
+                if args.backend == "debian":
+                    recipe = discover_debian(data, args.manifest.parent)
+                    if recipe:
+                        print(f"Using {recipe} for Debian (manifest unchanged)")
+                        validate_manifest_data(data)
                 if args.backend == "debian" and _on_termux() and "DEBIAN" in data["TARGETS"]:
                     data["TARGETS"]["DEBIAN"].setdefault("PROFILE", "termux")
                 if args.interactive:

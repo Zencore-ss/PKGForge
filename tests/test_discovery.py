@@ -83,3 +83,12 @@ def test_invalid_source_leaves_no_manifest(tmp_path, monkeypatch, replacement):
     (tmp_path / "example-termux.yaml").write_text(RECIPE.replace("entry.zsh", replacement))
     assert main(["init"]) == 2
     assert not (tmp_path / "pkgforge.toml").exists()
+
+
+def test_validate_distinguishes_structure_from_payload(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0
+    assert main(["validate"]) == 0
+    output = capsys.readouterr()
+    assert "no Debian payload" in output.err
+    assert "Valid manifest structure" in output.out

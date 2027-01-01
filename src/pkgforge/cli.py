@@ -235,7 +235,7 @@ def _parser() -> argparse.ArgumentParser:
         help="configure Debian or Termux payloads and dependencies interactively",
     )
 
-    validate = sub.add_parser("validate", help="validate a TOML or legacy JSON manifest")
+    validate = sub.add_parser("validate", help="validate manifest structure and report missing Debian payloads")
     validate.add_argument(
         "manifest", nargs="?", type=Path, help="default: ./pkgforge.toml, then ./pkgforge.json"
     )
@@ -343,7 +343,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.output = args.manifest.parent / directory
 
         if args.command == "validate":
-            print(f"Valid: {args.manifest} (schema version {data['SCHEMA_VERSION']})")
+            target = data["TARGETS"].get("DEBIAN")
+            if target is not None and target.get("ENABLED", True) and not target.get("DATA_FILES"):
+                try:
+                    recipe = discover_debian(data, args.manifest.parent)
+                    if recipe:
+                        validate_manifest_data(data)
+                        print(f"Debian payload discovered from {recipe}")
+                    else:
+                        print("Warning: no Debian payload. Use pkgforge init --guided "
+                              "new.toml to select files.", file=sys.stderr)
+                except PkgForgeError as exc:
+                    print(f"Warning: Debian payload discovery failed: {exc}", file=sys.stderr)
+            print(f"Valid manifest structure: {args.manifest} (schema version {data['SCHEMA_VERSION']})")
             return 0
 
         if args.command == "inspect":

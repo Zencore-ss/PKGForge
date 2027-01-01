@@ -35,6 +35,7 @@ the recipe and asks before saving. Run pkgforge validate, pkgforge generate
 and pkgforge build from the manifest directory.
 .TP
 .B validate [MANIFEST]
+Reports missing Debian payloads as warnings. A structurally valid manifest still exits 0. This command does not build a package.
 Validate the manifest against the bundled schema and semantic rules.
 .TP
 .B inspect [MANIFEST]

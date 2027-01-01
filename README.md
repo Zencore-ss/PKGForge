@@ -102,7 +102,7 @@ invocation only. Output defaults to PACKAGING.OUTPUT_DIRECTORY
 relative to the manifest, or dist. Explicit --output paths are relative to the working directory.
 
 - `pkgforge init [PATH] [--guided]`: create a manifest at PATH (default `./pkgforge.toml`) derived from the project's own files, without overwriting. Use a `.toml` path for TOML or an explicit `.json` path for legacy JSON. Values come from the `.forge.toml` master config when present, overlaid on `pyproject.toml` detection, with directory-name defaults as fallback.
-- `pkgforge validate [MANIFEST]`: validate the manifest and schema.
+- `pkgforge validate [MANIFEST]`: validate manifest structure and warn about missing Debian payloads. A warning preserves exit status 0 and does not certify build readiness.
 - `pkgforge inspect [MANIFEST]`: print a concise project summary.
 - `pkgforge backends`: list generation and build capabilities.
 - `pkgforge doctor [--backend NAME] [--profile debian|termux]`: detect native tools without executing them.
